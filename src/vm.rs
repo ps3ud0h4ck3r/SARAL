@@ -341,10 +341,12 @@ impl Vm {
     fn set_position(&mut self, name: &str, x: Value, y: Value, command: &str) -> Result<(), String> {
         let x = number(x, &format!("{} x", command))?;
         let y = number(y, &format!("{} y", command))?;
-        let entity = self.entities.get_mut(name)
-            .ok_or_else(|| format!("Unknown entity '{}'", name))?;
-        entity.x = x;
-        entity.y = y;
+        {
+            let entity = self.entities.get_mut(name)
+                .ok_or_else(|| format!("Unknown entity '{}'", name))?;
+            entity.x = x;
+            entity.y = y;
+        }
         self.initial_positions.entry(name.to_string()).or_insert((x, y));
         Ok(())
     }
