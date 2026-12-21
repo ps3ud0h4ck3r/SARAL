@@ -65,6 +65,15 @@ SARAL v0.1 supports:
 - `WHEN TIMER milliseconds:`
 - `WHEN "event":` or `WHEN EVENT_NAME:`
 - `EMIT "event"`
+- `QUIZ "name":`
+- `QUESTION "question"`
+- `OPTIONS:`
+- `ANSWER "expected answer"`
+- `POINTS value`
+- `TIMER milliseconds`
+- `RANDOMIZE`
+- `FLASHCARD "front" "back"`
+- `LESSON "name":`
 - numbers, strings, and booleans
 - arithmetic and comparison operators
 - variables
@@ -228,3 +237,41 @@ EMIT "LEVEL_UP"
 ```
 
 Event handlers are registered by the compiler and dispatched by the VM. `UPDATE` drives the frame loop, keyboard and mouse events are edge-triggered, collision events are checked against game entities, timers use milliseconds, and custom events are triggered with `EMIT`. Handlers are evaluated in source order, giving students a predictable event priority model.
+
+
+## Educational programming
+
+SARAL's educational features are designed to make classroom projects easy to write.
+
+Quiz:
+
+```srl
+QUIZ "Science Challenge":
+    QUESTION "Which planet is known as the Red Planet?"
+    OPTIONS:
+        "Earth"
+        "Mars"
+        "Jupiter"
+        "Venus"
+    RANDOMIZE
+    ANSWER "Mars"
+    POINTS 10
+```
+
+A quiz can contain multiple question blocks. `TIMER 30000` sets a 30-second limit for the next answer. Quiz scoring is accumulated automatically.
+
+Flashcard:
+
+```srl
+FLASHCARD "What is 2 + 2?" "4"
+```
+
+Interactive lesson:
+
+```srl
+LESSON "Fractions":
+    SHOW "A fraction represents a part of a whole."
+    CALCULATE 1 + 1
+```
+
+Educational games and math challenges are built by combining these primitives with the existing `GAME`, graphics, input, random, `CALCULATE`, and `SOLVE` capabilities.
