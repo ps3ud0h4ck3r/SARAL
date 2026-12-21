@@ -291,19 +291,44 @@ impl Lowerer {
             }
             Statement::Function { .. } => {}
             Statement::Quiz { name, body } => {
-                self.instructions.push(Instruction::QuizStart { name: self.lower_expr(name) });
-                for statement in body { self.lower_statement(statement); }
+                let name = self.lower_expr(name);
+                self.instructions.push(Instruction::QuizStart { name });
+                for statement in body {
+                    self.lower_statement(statement);
+                }
             }
-            Statement::Question(question) => self.instructions.push(Instruction::QuizQuestion { question: self.lower_expr(question) }),
-            Statement::Options(options) => self.instructions.push(Instruction::QuizOptions { options: options.iter().map(|e| self.lower_expr(e)).collect() }),
-            Statement::QuizAnswer(answer) => self.instructions.push(Instruction::QuizAnswer { answer: self.lower_expr(answer) }),
-            Statement::QuizScore(points) => self.instructions.push(Instruction::QuizScore { points: self.lower_expr(points) }),
-            Statement::QuizTimer(milliseconds) => self.instructions.push(Instruction::QuizTimer { milliseconds: self.lower_expr(milliseconds) }),
+            Statement::Question(question) => {
+                let question = self.lower_expr(question);
+                self.instructions.push(Instruction::QuizQuestion { question });
+            }
+            Statement::Options(options) => {
+                let options = options.iter().map(|e| self.lower_expr(e)).collect();
+                self.instructions.push(Instruction::QuizOptions { options });
+            }
+            Statement::QuizAnswer(answer) => {
+                let answer = self.lower_expr(answer);
+                self.instructions.push(Instruction::QuizAnswer { answer });
+            }
+            Statement::QuizScore(points) => {
+                let points = self.lower_expr(points);
+                self.instructions.push(Instruction::QuizScore { points });
+            }
+            Statement::QuizTimer(milliseconds) => {
+                let milliseconds = self.lower_expr(milliseconds);
+                self.instructions.push(Instruction::QuizTimer { milliseconds });
+            }
             Statement::QuizRandomize => self.instructions.push(Instruction::QuizRandomize),
-            Statement::Flashcard { front, back } => self.instructions.push(Instruction::Flashcard { front: self.lower_expr(front), back: self.lower_expr(back) }),
+            Statement::Flashcard { front, back } => {
+                let front = self.lower_expr(front);
+                let back = self.lower_expr(back);
+                self.instructions.push(Instruction::Flashcard { front, back });
+            }
             Statement::Lesson { name, body } => {
-                self.instructions.push(Instruction::LessonStart { name: self.lower_expr(name) });
-                for statement in body { self.lower_statement(statement); }
+                let name = self.lower_expr(name);
+                self.instructions.push(Instruction::LessonStart { name });
+                for statement in body {
+                    self.lower_statement(statement);
+                }
             }
             Statement::When { event, body } => {
                 let id = self.next_event;
