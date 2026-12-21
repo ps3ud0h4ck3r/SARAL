@@ -19,7 +19,8 @@ fn parses_repeat_block() {
 
 #[test]
 fn parses_if_else() {
-    let source = "SET marks = 87\nIF marks >= 75:\n    SHOW \"Good\"\nELSE:\n    SHOW \"Practice\"\n";
+    let source =
+        "SET marks = 87\nIF marks >= 75:\n    SHOW \"Good\"\nELSE:\n    SHOW \"Practice\"\n";
     let tokens = lexer::lex(source);
     let program = parser::parse(&tokens).expect("if/else should parse");
     assert_eq!(program.statements.len(), 2);
@@ -28,7 +29,13 @@ fn parses_if_else() {
 #[test]
 fn comments_are_ignored() {
     let tokens = lexer::lex("# comment\nSHOW \"hello\" # inline comment\n");
-    assert_eq!(tokens.iter().filter(|t| matches!(t, lexer::Token::Show)).count(), 1);
+    assert_eq!(
+        tokens
+            .iter()
+            .filter(|t| matches!(t, lexer::Token::Show))
+            .count(),
+        1
+    );
 }
 
 #[test]
@@ -50,9 +57,18 @@ fn lowers_if_and_repeat_to_control_flow() {
     let ast = parser::parse(&lexer::lex(source)).expect("program should parse");
     let ir = lower::lower(&ast);
 
-    assert!(ir.instructions.iter().any(|i| matches!(i, ir::Instruction::Jump { .. })));
-    assert!(ir.instructions.iter().any(|i| matches!(i, ir::Instruction::JumpIfFalse { .. })));
-    assert!(ir.instructions.iter().any(|i| matches!(i, ir::Instruction::Label(_))));
+    assert!(ir
+        .instructions
+        .iter()
+        .any(|i| matches!(i, ir::Instruction::Jump { .. })));
+    assert!(ir
+        .instructions
+        .iter()
+        .any(|i| matches!(i, ir::Instruction::JumpIfFalse { .. })));
+    assert!(ir
+        .instructions
+        .iter()
+        .any(|i| matches!(i, ir::Instruction::Label(_))));
 }
 
 #[test]
@@ -63,10 +79,16 @@ fn lowers_expression_into_binary_instruction() {
 
     assert!(ir.instructions.iter().any(|i| matches!(
         i,
-        ir::Instruction::Binary { operator: ir::BinaryOperator::Multiply, .. }
+        ir::Instruction::Binary {
+            operator: ir::BinaryOperator::Multiply,
+            ..
+        }
     )));
     assert!(ir.instructions.iter().any(|i| matches!(
         i,
-        ir::Instruction::Binary { operator: ir::BinaryOperator::Add, .. }
+        ir::Instruction::Binary {
+            operator: ir::BinaryOperator::Add,
+            ..
+        }
     )));
 }
