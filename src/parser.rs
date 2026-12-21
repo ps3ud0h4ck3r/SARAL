@@ -269,6 +269,7 @@ impl<'a> Parser<'a> {
         let mut left = match self.advance() {
             Token::String(v) => Expr::String(v.clone()),
             Token::Number(v) => Expr::Number(*v),
+            Token::Minus => Expr::Binary { left: Box::new(Expr::Number(0.0)), operator: BinaryOperator::Subtract, right: Box::new(self.parse_expression(6)?) },
             Token::True => Expr::Boolean(true),
             Token::False => Expr::Boolean(false),
             Token::Key => {
