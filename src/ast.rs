@@ -15,6 +15,8 @@ pub enum Expr {
         right: Box<Expr>,
     },
     KeyPressed(Box<Expr>),
+    Random(Box<Expr>),
+    Touches { left: String, right: String },
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -80,6 +82,12 @@ pub enum Statement {
         x: Expr,
         y: Expr,
     },
+    Velocity { name: String, x: Expr, y: Expr },
+    Boundary { name: String, min_x: Expr, max_x: Expr, min_y: Expr, max_y: Expr },
+    Score(Expr),
+    Lives(Expr),
+    GameOver,
+    Restart,
     ClearScreen,
     Wait(Expr),
     DrawCircle {
