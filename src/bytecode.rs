@@ -47,6 +47,8 @@ pub enum InstructionCode {
         arguments: Vec<Operand>,
         parameters: Vec<String>,
     },
+    ClearScreen,
+    Wait(Operand),
     DrawCircle {
         radius: Operand,
         x: Operand,
@@ -160,6 +162,8 @@ pub fn compile(ir: &IrProgram) -> Result<Program, String> {
                     parameters: parameters.clone(),
                 }
             }
+            Instruction::ClearScreen => InstructionCode::ClearScreen,
+            Instruction::Wait(value) => InstructionCode::Wait(value.clone()),
             Instruction::DrawCircle { radius, x, y } => InstructionCode::DrawCircle {
                 radius: radius.clone(),
                 x: x.clone(),
@@ -248,6 +252,8 @@ impl std::fmt::Display for InstructionCode {
                         .join(", ")
                 )
             }
+            InstructionCode::ClearScreen => write!(f, "CLEAR SCREEN"),
+            InstructionCode::Wait(value) => write!(f, "WAIT {}", value),
             InstructionCode::DrawCircle { radius, x, y } => {
                 write!(f, "DRAW CIRCLE {} AT {} {}", radius, x, y)
             }
