@@ -73,6 +73,22 @@ impl<'a> Parser<'a> {
                     body,
                 })
             }
+            Token::For => {
+                let variable = match self.advance() {
+                    Token::Identifier(name) => name.clone(),
+                    _ => return Err("Expected a variable name after FOR".into()),
+                };
+                self.consume(&Token::In, "Expected IN after FOR variable")?;
+                let collection = self.parse_expression(0)?;
+                self.expect_colon_and_block("FOR")?;
+                let body = self.parse_statements(false)?;
+                self.consume(&Token::Dedent, "Expected an indented block after FOR")?;
+                Ok(Statement::For {
+                    variable,
+                    collection,
+                    body,
+                })
+            }
             Token::Repeat => {
                 let count = self.parse_expression(0)?;
                 self.consume(&Token::Times, "Expected TIMES after REPEAT count")?;
@@ -164,10 +180,33 @@ impl<'a> Parser<'a> {
             Token::False => Expr::Boolean(false),
             Token::Identifier(v) => Expr::Identifier(v.clone()),
             Token::Answer => Expr::Identifier("ANSWER".into()),
+            Token::LeftBracket => {
+                let mut items = Vec::new();
+                if !self.match_token(&Token::RightBracket) {
+                    loop {
+                        items.push(self.parse_expression(0)?);
+                        if self.match_token(&Token::RightBracket) {
+                            break;
+                        }
+                        self.consume(&Token::Comma, "Expected ',' between list items")?;
+                    }
+                }
+                Expr::List(items)
+            }
             token => return Err(format!("Expected an expression, found {:?}", token)),
         };
 
         loop {
+            if self.match_token(&Token::LeftBracket) {
+                let index = self.parse_expression(0)?;
+                self.consume(&Token::RightBracket, "Expected ']' after list index")?;
+                left = Expr::Index {
+                    collection: Box::new(left),
+                    index: Box::new(index),
+                };
+                continue;
+            }
+
             let (operator, precedence) = match self.peek() {
                 Token::Plus => (BinaryOperator::Add, 4),
                 Token::Minus => (BinaryOperator::Subtract, 4),
