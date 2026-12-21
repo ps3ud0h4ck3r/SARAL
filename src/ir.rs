@@ -36,6 +36,22 @@ pub enum Instruction {
         name: String,
         value: Operand,
     },
+    MathCall {
+        destination: usize,
+        name: String,
+        arguments: Vec<Operand>,
+    },
+    Solve {
+        variable: String,
+        a: f64,
+        b: f64,
+        c: f64,
+        d: f64,
+    },
+    Graph {
+        x: Operand,
+        y: Operand,
+    },
     Binary {
         destination: usize,
         left: Operand,
@@ -280,6 +296,7 @@ impl std::fmt::Display for BinaryOperator {
             Multiply => "*",
             Divide => "/",
             Modulo => "%",
+            Power => "^",
             Equal => "==",
             NotEqual => "!=",
             Greater => ">",
