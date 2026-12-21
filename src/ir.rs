@@ -87,6 +87,14 @@ pub enum Instruction {
     CreateObject { name: String },
     Position { name: String, x: Operand, y: Operand },
     Move { name: String, x: Operand, y: Operand },
+    Velocity { name: String, x: Operand, y: Operand },
+    Boundary { name: String, min_x: Operand, max_x: Operand, min_y: Operand, max_y: Operand },
+    Score(Operand),
+    Lives(Operand),
+    GameOver,
+    Restart,
+    Random { destination: usize, max: Operand },
+    Touches { destination: usize, left: String, right: String },
     Return,
 }
 
@@ -209,6 +217,14 @@ impl std::fmt::Display for Instruction {
             Instruction::CreateObject { name } => write!(f, "OBJECT {}", name),
             Instruction::Position { name, x, y } => write!(f, "POSITION {} AT {} {}", name, x, y),
             Instruction::Move { name, x, y } => write!(f, "MOVE {} TO {} {}", name, x, y),
+            Instruction::Velocity { name, x, y } => write!(f, "VELOCITY {} {} {}", name, x, y),
+            Instruction::Boundary { name, min_x, max_x, min_y, max_y } => write!(f, "BOUNDARY {} {} {} {} {}", name, min_x, max_x, min_y, max_y),
+            Instruction::Score(value) => write!(f, "SCORE {}", value),
+            Instruction::Lives(value) => write!(f, "LIVES {}", value),
+            Instruction::GameOver => write!(f, "GAME OVER"),
+            Instruction::Restart => write!(f, "RESTART"),
+            Instruction::Random { destination, max } => write!(f, "%{} = RANDOM {}", destination, max),
+            Instruction::Touches { destination, left, right } => write!(f, "%{} = TOUCHES {} {}", destination, left, right),
             Instruction::Return => write!(f, "RETURN"),
         }
     }
