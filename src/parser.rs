@@ -1,4 +1,4 @@
-use crate::ast::{BinaryOperator, Expr, Program, Statement};
+use crate::ast::{BinaryOperator, Event, Expr, Program, Statement};
 use crate::lexer::Token;
 
 pub fn parse(tokens: &[Token]) -> Result<Program, String> {
@@ -64,6 +64,37 @@ impl<'a> Parser<'a> {
             Token::Sound => Ok(Statement::Sound { path: self.parse_expression(0)? }),
             Token::Music => Ok(Statement::Music { path: self.parse_expression(0)? }),
             Token::Stop => { self.consume(&Token::Music, "Expected MUSIC after STOP")?; Ok(Statement::StopMusic) }
+            Token::When => {
+                let event = match self.advance() {
+                    Token::Start => Event::Start,
+                    Token::Update => Event::Update,
+                    Token::Key => {
+                        self.consume(&Token::Pressed, "Expected PRESSED after KEY")?;
+                        Event::KeyPressed(self.parse_expression(0)?)
+                    }
+                    Token::Clicked => Event::Clicked,
+                    Token::Timer => Event::Timer(self.parse_expression(0)?),
+                    Token::String(name) => Event::Custom(name.clone()),
+                    Token::Identifier(left) => {
+                        let left = left.clone();
+                        if self.match_token(&Token::Touches) {
+                            let right = match self.advance() {
+                                Token::Identifier(name) => name.clone(),
+                                _ => return Err("Expected an entity name after TOUCHES".into()),
+                            };
+                            Event::Touches { left, right }
+                        } else {
+                            Event::Custom(left)
+                        }
+                    }
+                    token => return Err(format!("Expected an event after WHEN, found {:?}", token)),
+                };
+                self.expect_colon_and_block("WHEN")?;
+                let body = self.parse_statements(false)?;
+                self.consume(&Token::Dedent, "Expected an indented block after WHEN")?;
+                Ok(Statement::When { event, body })
+            }
+            Token::Emit => Ok(Statement::Emit(self.parse_expression(0)?)),
             Token::Scene => {
                 let name = match self.advance() { Token::Identifier(name) => name.clone(), _ => return Err("Expected a scene name after SCENE".into()) };
                 self.expect_colon_and_block("SCENE")?;
