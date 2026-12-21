@@ -4,6 +4,11 @@ pub enum Expr {
     Number(f64),
     Boolean(bool),
     Identifier(String),
+    List(Vec<Expr>),
+    Index {
+        collection: Box<Expr>,
+        index: Box<Expr>,
+    },
     Binary {
         left: Box<Expr>,
         operator: BinaryOperator,
@@ -52,6 +57,11 @@ pub enum Statement {
     Call {
         name: String,
         arguments: Vec<Expr>,
+    },
+    For {
+        variable: String,
+        collection: Expr,
+        body: Vec<Statement>,
     },
 }
 
