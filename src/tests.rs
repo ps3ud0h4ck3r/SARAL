@@ -201,7 +201,8 @@ fn lowers_list_operations() {
 
 #[test]
 fn compiles_list_operations_to_bytecode() {
-    let source = "SET students = [\"Riya\", \"Aman\"]\nFOR student IN students:\n    SHOW student\n";
+    let source =
+        "SET students = [\"Riya\", \"Aman\"]\nFOR student IN students:\n    SHOW student\n";
     let ast = parser::parse(&lexer::lex(source)).expect("list loop should parse");
     let ir = lower::lower(&ast);
     let bytecode = bytecode::compile(&ir).expect("list loop should compile");
