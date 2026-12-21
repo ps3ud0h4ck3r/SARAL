@@ -43,6 +43,8 @@ SARAL v0.1 supports:
 - `CALCULATE`
 - `IF / ELSE`
 - `REPEAT n TIMES`\n- `DRAW CIRCLE radius AT x y`\n- `DRAW RECTANGLE width height AT x y`
+- `CLEAR SCREEN`
+- `WAIT milliseconds`
 - numbers, strings, and booleans
 - arithmetic and comparison operators
 - variables
@@ -118,9 +120,9 @@ cargo build --release
 - [ ] Hot reload
 
 ### Phase 3, Creative programming
-- [ ] Graphics
-- [ ] Drawing
-- [ ] Animation
+- [x] Graphics
+- [x] Drawing
+- [x] Animation
 - [ ] Game primitives
 - [ ] Quizzes
 - [ ] Bot primitives
