@@ -407,6 +407,10 @@ impl std::fmt::Display for InstructionCode {
             InstructionCode::QuizRandomize => write!(f, "QUIZ RANDOMIZE"),
             InstructionCode::Flashcard { front, back } => write!(f, "FLASHCARD {} -> {}", front, back),
             InstructionCode::LessonStart { name } => write!(f, "LESSON {}", name),
+            InstructionCode::BotStart { name } => write!(f, "BOT {}", name),
+            InstructionCode::UserSaysHandler { id, phrase } => write!(f, "USER SAYS {} [H{}]", phrase, id),
+            InstructionCode::Reply(value) => write!(f, "REPLY {}", value),
+            InstructionCode::Remember { name, value } => write!(f, "REMEMBER {} <- {}", name, value),
             InstructionCode::Return => write!(f, "RETURN"),
         }
     }
