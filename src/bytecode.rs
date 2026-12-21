@@ -29,7 +29,9 @@ pub enum InstructionCode {
         condition: Operand,
         target: usize,
     },
-    Call { target: usize },
+    Call {
+        target: usize,
+    },
     Return,
 }
 
