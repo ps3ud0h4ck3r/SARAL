@@ -1,6 +1,7 @@
 mod ast;
 mod bytecode;
 mod diagnostics;
+mod graphics;
 mod ir;
 mod lexer;
 mod lower;
