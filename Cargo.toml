@@ -2,7 +2,7 @@
 name = "saral"
 version = "0.1.0"
 edition = "2021"
-description = "SARAL, a simple programming language for learning, creativity, games, bots, and mathematics."
+description = "SARAL, a simple programming language for learning, creativity, games, bots, and mathematics."\nminifb = "0.27"
 license = "MIT"
 repository = "https://github.com/ps3ud0h4ck3r/SARAL"
 
