@@ -3,6 +3,9 @@ mod interpreter;
 mod lexer;
 mod parser;
 
+#[cfg(test)]
+mod tests;
+
 use std::{env, fs, process};
 
 fn main() {
