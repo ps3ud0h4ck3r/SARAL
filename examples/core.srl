@@ -19,7 +19,7 @@ REPEAT 3 TIMES:
 CALCULATE 25 + 15 * 2
 
 # Functions
-FUNCTION greet:
-    SHOW "Hello from a SARAL function!"
+FUNCTION greet(name):
+    SHOW "Hello, " + name
 
-CALL greet
+CALL greet("Student")
