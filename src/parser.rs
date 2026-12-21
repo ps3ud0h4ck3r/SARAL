@@ -93,6 +93,30 @@ impl<'a> Parser<'a> {
                 let back = self.parse_expression(0)?;
                 Ok(Statement::Flashcard { front, back })
             }
+            Token::Bot => {
+                let name = self.parse_expression(0)?;
+                self.expect_colon_and_block("BOT")?;
+                let body = self.parse_statements(false)?;
+                self.consume(&Token::Dedent, "Expected an indented block after BOT")?;
+                Ok(Statement::Bot { name, body })
+            }
+            Token::User => {
+                self.consume(&Token::Says, "Expected SAYS after USER")?;
+                let phrase = self.parse_expression(0)?;
+                self.expect_colon_and_block("WHEN USER SAYS")?;
+                let body = self.parse_statements(false)?;
+                self.consume(&Token::Dedent, "Expected an indented block after WHEN USER SAYS")?;
+                Ok(Statement::UserSays { phrase, body })
+            }
+            Token::Reply => Ok(Statement::Reply(self.parse_expression(0)?)),
+            Token::Remember => {
+                let name = match self.advance() {
+                    Token::Identifier(name) => name.clone(),
+                    _ => return Err("Expected a memory name after REMEMBER".into()),
+                };
+                self.consume(&Token::Equal, "Expected '=' after memory name")?;
+                Ok(Statement::Remember { name, value: self.parse_expression(0)? })
+            }
             Token::Lesson => {
                 let name = self.parse_expression(0)?;
                 self.expect_colon_and_block("LESSON")?;
