@@ -10,6 +10,7 @@ pub fn run(program: &Program) -> Result<(), String> {
         temporaries: HashMap::new(),
         labels: HashMap::new(),
     };
+
     runtime.index_labels(program);
     runtime.execute(program)
 }
@@ -31,6 +32,7 @@ impl Runtime {
 
     fn execute(&mut self, program: &Program) -> Result<(), String> {
         let mut pc = 0usize;
+
         while pc < program.instructions.len() {
             match &program.instructions[pc] {
                 Instruction::Load { destination, value } => {
@@ -43,7 +45,12 @@ impl Runtime {
                     self.variables.insert(name.clone(), value);
                     pc += 1;
                 }
-                Instruction::Binary { destination, left, operator, right } => {
+                Instruction::Binary {
+                    destination,
+                    left,
+                    operator,
+                    right,
+                } => {
                     let value = binary(self.resolve(left)?, *operator, self.resolve(right)?)?;
                     self.temporaries.insert(*destination, value);
                     pc += 1;
@@ -54,13 +61,22 @@ impl Runtime {
                 }
                 Instruction::Input { prompt, target } => {
                     print!("{}", self.resolve(prompt)?);
-                    io::stdout().flush().map_err(|e| format!("Could not flush output: {}", e))?;
+                    io::stdout()
+                        .flush()
+                        .map_err(|e| format!("Could not flush output: {}", e))?;
+
                     let mut input = String::new();
-                    io::stdin().read_line(&mut input).map_err(|e| format!("Could not read input: {}", e))?;
-                    self.variables.insert(target.clone(), Value::String(input.trim_end().to_string()));
+                    io::stdin()
+                        .read_line(&mut input)
+                        .map_err(|e| format!("Could not read input: {}", e))?;
+
+                    self.variables
+                        .insert(target.clone(), Value::String(input.trim_end().to_string()));
                     pc += 1;
                 }
-                Instruction::Jump { target } => pc = self.jump_to(*target)?,
+                Instruction::Jump { target } => {
+                    pc = self.jump_to(*target)?;
+                }
                 Instruction::JumpIfFalse { condition, target } => {
                     match self.resolve(condition)? {
                         Value::Boolean(true) => pc += 1,
@@ -71,24 +87,37 @@ impl Runtime {
                 Instruction::Label(_) => pc += 1,
             }
         }
+
         Ok(())
     }
 
     fn resolve(&self, operand: &Operand) -> Result<Value, String> {
         match operand {
             Operand::Constant(value) => Ok(value.clone()),
-            Operand::Variable(name) => self.variables.get(name).cloned().ok_or_else(|| format!("Unknown variable '{}'", name)),
-            Operand::Temporary(id) => self.temporaries.get(id).cloned().ok_or_else(|| format!("Unknown temporary %{}", id)),
+            Operand::Variable(name) => self
+                .variables
+                .get(name)
+                .cloned()
+                .ok_or_else(|| format!("Unknown variable '{}'", name)),
+            Operand::Temporary(id) => self
+                .temporaries
+                .get(id)
+                .cloned()
+                .ok_or_else(|| format!("Unknown temporary %{}", id)),
         }
     }
 
     fn jump_to(&self, label: usize) -> Result<usize, String> {
-        self.labels.get(&label).copied().ok_or_else(|| format!("Unknown IR label L{}", label))
+        self.labels
+            .get(&label)
+            .copied()
+            .ok_or_else(|| format!("Unknown IR label L{}", label))
     }
 }
 
 fn binary(left: Value, operator: BinaryOperator, right: Value) -> Result<Value, String> {
     use BinaryOperator::*;
+
     match operator {
         Add => match (left, right) {
             (Value::Number(a), Value::Number(b)) => Ok(Value::Number(a + b)),
@@ -124,14 +153,22 @@ fn values_equal(left: &Value, right: &Value) -> bool {
     }
 }
 
-fn numbers(left: Value, right: Value, op: impl FnOnce(f64, f64) -> f64) -> Result<Value, String> {
+fn numbers(
+    left: Value,
+    right: Value,
+    op: impl FnOnce(f64, f64) -> f64,
+) -> Result<Value, String> {
     match (left, right) {
         (Value::Number(a), Value::Number(b)) => Ok(Value::Number(op(a, b))),
         _ => Err("This operator requires numbers".into()),
     }
 }
 
-fn compare_numbers(left: Value, right: Value, op: impl FnOnce(f64, f64) -> bool) -> Result<Value, String> {
+fn compare_numbers(
+    left: Value,
+    right: Value,
+    op: impl FnOnce(f64, f64) -> bool,
+) -> Result<Value, String> {
     match (left, right) {
         (Value::Number(a), Value::Number(b)) => Ok(Value::Boolean(op(a, b))),
         _ => Err("Comparison requires numbers".into()),
