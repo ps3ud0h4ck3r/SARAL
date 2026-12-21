@@ -1,0 +1,19 @@
+GAME "Math Catcher":
+    PLAYER hero
+    OBJECT star
+
+    POSITION hero AT 100 500
+    POSITION star AT RANDOM 700 RANDOM 500
+
+    SCORE 0
+    LIVES 3
+
+    WHEN KEY PRESSED "RIGHT":
+        MOVE hero TO 700 500
+
+    WHEN hero TOUCHES star:
+        SCORE 10
+        MOVE star TO RANDOM 700 RANDOM 500
+
+    WHEN KEY PRESSED "LEFT":
+        MOVE hero TO 100 500
