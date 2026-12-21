@@ -475,3 +475,58 @@ Networking is synchronous and intended for simple educational examples. Programs
 - [x] Data utilities
 - [x] JSON support
 - [x] Basic networking
+
+## Phase 12, Developer Experience
+
+Phase 12 makes SARAL easier to learn, debug, and teach.
+
+### Error codes and locations
+
+Diagnostics now include a stable error code, line, column, source line, and caret location.
+
+### Warnings
+
+SARAL can report beginner-friendly warnings before execution, such as suspicious `WAIT 0` loops and unusually long `SHOW` statements.
+
+### Debug tracing
+
+Run a program with:
+
+```bash
+saral run examples/core.srl --trace
+```
+
+The VM prints the current bytecode instruction and visible variables before each instruction.
+
+### Variable inspector
+
+```bash
+saral run examples/core.srl --inspect
+```
+
+The VM prints the final variable state after execution.
+
+### Breakpoints
+
+Break at a bytecode instruction number:
+
+```bash
+saral run examples/core.srl --breakpoint 12
+```
+
+SARAL pauses before that instruction and waits for ENTER.
+
+Tracing, inspection, and breakpoints are intentionally simple in Phase 12. SARAL Studio will later provide source-level breakpoints, step controls, and a graphical variable inspector.
+
+### Phase 12 checklist
+
+- [x] Improved diagnostics
+- [x] Error codes
+- [x] Line and column locations
+- [x] Warnings
+- [x] Debug mode
+- [x] Variable inspector
+- [x] Execution tracing
+- [x] Bytecode breakpoints
+- [ ] Source-level breakpoints
+- [ ] Step-by-step execution in SARAL Studio
