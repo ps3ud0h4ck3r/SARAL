@@ -195,7 +195,7 @@ impl Vm {
                 }
                 InstructionCode::MathCall { destination, name, arguments } => {
                     let values = arguments.iter().map(|a| self.resolve(a)).collect::<Result<Vec<_>, _>>()?;
-                    let value = math_call(name, values)?;
+                    let value = crate::stdlib::call(name, values, &mut self.rng_state)?;
                     self.temporaries.insert(*destination, value);
                     pc += 1;
                 }
@@ -830,116 +830,4 @@ fn bot_match(input: &str, phrase: &str) -> bool {
     let input = input.trim().to_ascii_lowercase();
     let phrase = phrase.trim().to_ascii_lowercase();
     !phrase.is_empty() && (input == phrase || input.contains(&phrase) || phrase.contains(&input))
-}
-
-
-fn math_call(name: &str, args: Vec<Value>) -> Result<Value, String> {
-    let name = name.to_ascii_uppercase();
-    let mut nums = Vec::new();
-    for arg in args {
-        match arg {
-            Value::Number(v) => nums.push(v),
-            Value::List(values) => {
-                for value in values {
-                    nums.push(number(value, &name)?);
-                }
-            }
-            _ => return Err(format!("{} expects numbers or a list of numbers", name)),
-        }
-    }
-
-    let one = |f: fn(f64) -> f64, label: &str, nums: &[f64]| -> Result<Value, String> {
-        if nums.len() != 1 { return Err(format!("{} expects 1 argument", label)); }
-        Ok(Value::Number(f(nums[0])))
-    };
-
-    let result = match name.as_str() {
-        "PI" => {
-            if !nums.is_empty() { return Err("PI expects no arguments".into()); }
-            std::f64::consts::PI
-        }
-        "SQRT" => return one(|x| x.sqrt(), "SQRT", &nums),
-        "ABS" => return one(|x| x.abs(), "ABS", &nums),
-        "SIN" => return one(|x| x.sin(), "SIN", &nums),
-        "COS" => return one(|x| x.cos(), "COS", &nums),
-        "TAN" => return one(|x| x.tan(), "TAN", &nums),
-        "ASIN" => return one(|x| x.asin(), "ASIN", &nums),
-        "ACOS" => return one(|x| x.acos(), "ACOS", &nums),
-        "ATAN" => return one(|x| x.atan(), "ATAN", &nums),
-        "LN" => return one(|x| x.ln(), "LN", &nums),
-        "LOG10" => return one(|x| x.log10(), "LOG10", &nums),
-        "EXP" => return one(|x| x.exp(), "EXP", &nums),
-        "FLOOR" => return one(|x| x.floor(), "FLOOR", &nums),
-        "CEIL" => return one(|x| x.ceil(), "CEIL", &nums),
-        "ROUND" => return one(|x| x.round(), "ROUND", &nums),
-        "SUM" => nums.iter().sum(),
-        "MEAN" => {
-            if nums.is_empty() { return Err("MEAN needs at least one value".into()); }
-            nums.iter().sum::<f64>() / nums.len() as f64
-        }
-        "MEDIAN" => {
-            if nums.is_empty() { return Err("MEDIAN needs at least one value".into()); }
-            let mut v = nums.clone(); v.sort_by(|a,b| a.partial_cmp(b).unwrap());
-            if v.len() % 2 == 0 { (v[v.len()/2-1]+v[v.len()/2])/2.0 } else { v[v.len()/2] }
-        }
-        "MODE" => {
-            if nums.is_empty() { return Err("MODE needs at least one value".into()); }
-            let mut best = nums[0]; let mut best_count = 0usize;
-            for candidate in &nums {
-                let count = nums.iter().filter(|v| (**v-*candidate).abs() < 1e-12).count();
-                if count > best_count { best_count=count; best=*candidate; }
-            }
-            best
-        }
-        "MIN" => *nums.iter().min_by(|a,b| a.partial_cmp(b).unwrap()).ok_or("MIN needs at least one value")?,
-        "MAX" => *nums.iter().max_by(|a,b| a.partial_cmp(b).unwrap()).ok_or("MAX needs at least one value")?,
-        "RANGE" => {
-            if nums.is_empty() { return Err("RANGE needs at least one value".into()); }
-            nums.iter().fold(f64::NEG_INFINITY, |a,&b| a.max(b)) - nums.iter().fold(f64::INFINITY, |a,&b| a.min(b))
-        }
-        "COUNT" => nums.len() as f64,
-        "AREA_CIRCLE" => {
-            if nums.len()!=1 { return Err("AREA_CIRCLE expects radius".into()); }
-            std::f64::consts::PI * nums[0] * nums[0]
-        }
-        "CIRCUMFERENCE_CIRCLE" => {
-            if nums.len()!=1 { return Err("CIRCUMFERENCE_CIRCLE expects radius".into()); }
-            2.0 * std::f64::consts::PI * nums[0]
-        }
-        "AREA_RECTANGLE" => {
-            if nums.len()!=2 { return Err("AREA_RECTANGLE expects width and height".into()); }
-            nums[0]*nums[1]
-        }
-        "PERIMETER_RECTANGLE" => {
-            if nums.len()!=2 { return Err("PERIMETER_RECTANGLE expects width and height".into()); }
-            2.0*(nums[0]+nums[1])
-        }
-        "DISTANCE" => {
-            if nums.len()!=4 { return Err("DISTANCE expects x1, y1, x2, y2".into()); }
-            ((nums[2]-nums[0]).powi(2)+(nums[3]-nums[1]).powi(2)).sqrt()
-        }
-        "PYTHAGORAS" => {
-            if nums.len()!=2 { return Err("PYTHAGORAS expects two sides".into()); }
-            (nums[0].powi(2)+nums[1].powi(2)).sqrt()
-        }
-        "DEGREES" => {
-            if nums.len()!=1 { return Err("DEGREES expects radians".into()); }
-            nums[0].to_degrees()
-        }
-        "RADIANS" => {
-            if nums.len()!=1 { return Err("RADIANS expects degrees".into()); }
-            nums[0].to_radians()
-        }
-        "POW" => {
-            if nums.len()!=2 { return Err("POW expects base and exponent".into()); }
-            nums[0].powf(nums[1])
-        }
-        "LOG" => {
-            if nums.len()!=2 { return Err("LOG expects value and base".into()); }
-            nums[0].log(nums[1])
-        }
-        _ => return Err(format!("Unknown math function '{}'", name)),
-    };
-    if !result.is_finite() { return Err(format!("{} produced a non-finite result", name)); }
-    Ok(Value::Number(result))
 }
