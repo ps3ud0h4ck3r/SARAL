@@ -21,7 +21,9 @@ pub fn lower(program: &AstProgram) -> Program {
         lowerer.instructions.push(Instruction::Jump { target: end });
         for statement in &program.statements {
             if let Statement::Function { name, body, .. } = statement {
-                lowerer.instructions.push(Instruction::FunctionStart { name: name.clone() });
+                lowerer
+                    .instructions
+                    .push(Instruction::FunctionStart { name: name.clone() });
                 for statement in body {
                     lowerer.lower_statement(statement);
                 }
