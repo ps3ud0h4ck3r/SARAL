@@ -29,10 +29,10 @@ pub enum BinaryOperator {
 #[derive(Debug, Clone, PartialEq)]
 pub enum Statement {
     Show(Expr),
-    Set { name: String, value: Expr },
+    Set {\n        name: String,\n        value: Expr,\n    },
     Ask(Expr),
     Calculate(Expr),
-    Repeat { count: Expr, body: Vec<Statement> },
+    Repeat {\n        count: Expr,\n        body: Vec<Statement>,\n    },
     If {
         condition: Expr,
         then_branch: Vec<Statement>,
