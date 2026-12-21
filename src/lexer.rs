@@ -15,6 +15,9 @@ pub enum Token {
     For,
     Function,
     Call,
+    Draw,
+    Circle,
+    Rectangle,
     Identifier(String),
     Number(f64),
     String(String),
@@ -219,6 +222,9 @@ fn lex_line(line: &str, tokens: &mut Vec<Token>) {
                     "FOR" => Token::For,
                     "FUNCTION" => Token::Function,
                     "CALL" => Token::Call,
+                    "DRAW" => Token::Draw,
+                    "CIRCLE" => Token::Circle,
+                    "RECTANGLE" => Token::Rectangle,
                     _ => Token::Identifier(word),
                 });
             }
