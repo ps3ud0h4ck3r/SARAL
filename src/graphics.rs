@@ -50,6 +50,29 @@ impl Runtime {
         }
     }
 
+    pub fn key_pressed(&mut self, name: &str) -> Result<bool, String> {
+        self.window.update();
+        let key = match name.to_uppercase().as_str() {
+            "LEFT" => Key::Left,
+            "RIGHT" => Key::Right,
+            "UP" => Key::Up,
+            "DOWN" => Key::Down,
+            "SPACE" => Key::Space,
+            "ENTER" => Key::Enter,
+            "ESC" | "ESCAPE" => Key::Escape,
+            "A" => Key::A,
+            "B" => Key::B,
+            "C" => Key::C,
+            "D" => Key::D,
+            "W" => Key::W,
+            "S" => Key::S,
+            "E" => Key::E,
+            "Q" => Key::Q,
+            _ => return Err(format!("Unknown key '{}'", name)),
+        };
+        Ok(self.window.is_key_down(key))
+    }
+
     pub fn present(&mut self) -> Result<(), String> {
         if !self.window.is_open() || self.window.is_key_down(Key::Escape) {
             return Err("Graphics window was closed".into());
