@@ -278,6 +278,8 @@ impl<'a> Parser<'a> {
             Token::Identifier(v) => Expr::Identifier(v.clone()),
             Token::Random => Expr::Random(Box::new(self.parse_expression(0)?)),
             Token::Answer => Expr::Identifier("ANSWER".into()),
+            Token::Score => Expr::Identifier("SCORE".into()),
+            Token::Lives => Expr::Identifier("LIVES".into()),
             Token::LeftBracket => {
                 let mut items = Vec::new();
                 if !self.match_token(&Token::RightBracket) {
