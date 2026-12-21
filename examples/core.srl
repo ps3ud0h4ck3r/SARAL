@@ -55,3 +55,25 @@ REPEAT 300 TIMES:
 
     DRAW CIRCLE 30 AT x 300
     WAIT 16
+
+
+# Game primitives
+GAME "Catch Star":
+    PLAYER hero
+    OBJECT star
+
+    POSITION hero AT 200 450
+    POSITION star AT 500 200
+
+    REPEAT 120 TIMES:
+        CLEAR SCREEN
+
+        IF KEY PRESSED "RIGHT":
+            MOVE hero TO 500 450
+
+        IF KEY PRESSED "LEFT":
+            MOVE hero TO 200 450
+
+        DRAW CIRCLE 30 AT 200 450
+        DRAW CIRCLE 20 AT 500 200
+        WAIT 16
