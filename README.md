@@ -42,7 +42,7 @@ SARAL v0.1 supports:
 - `ANSWER`
 - `CALCULATE`
 - `IF / ELSE`
-- `REPEAT n TIMES`\n- `DRAW CIRCLE`\n- `DRAW RECTANGLE`
+- `REPEAT n TIMES`\n- `DRAW CIRCLE radius AT x y`\n- `DRAW RECTANGLE width height AT x y`
 - numbers, strings, and booleans
 - arithmetic and comparison operators
 - variables
