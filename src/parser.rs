@@ -95,10 +95,7 @@ impl<'a> Parser<'a> {
                 if self.match_token(&Token::Else) {
                     self.expect_colon_and_block("ELSE")?;
                     else_branch = self.parse_statements(false)?;
-                    self.consume(
-                        &Token::Dedent,
-                        "Expected an indented block after ELSE",
-                    )?;
+                    self.consume(&Token::Dedent, "Expected an indented block after ELSE")?;
                 }
 
                 Ok(Statement::If {
