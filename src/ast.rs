@@ -101,6 +101,12 @@ pub enum Statement {
         x: Expr,
         y: Expr,
     },
+    Sprite { name: String, path: Expr },
+    Background { path: Expr },
+    Sound { path: Expr },
+    Music { path: Expr },
+    StopMusic,
+    Scene { name: String },
 }
 
 #[derive(Debug, Clone, PartialEq)]
