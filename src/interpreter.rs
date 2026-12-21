@@ -82,11 +82,7 @@ fn evaluate(expr: &Expr, env: &HashMap<String, Value>) -> Result<Value, String> 
             left,
             operator,
             right,
-        } => binary(
-            evaluate(left, env)?,
-            *operator,
-            evaluate(right, env)?,
-        ),
+        } => binary(evaluate(left, env)?, *operator, evaluate(right, env)?),
     }
 }
 
