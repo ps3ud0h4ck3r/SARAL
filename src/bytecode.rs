@@ -98,12 +98,19 @@ pub fn compile(ir: &IrProgram) -> Result<Program, String> {
                 destination: *destination,
                 items: items.clone(),
             },
-            Instruction::Index { destination, collection, index } => InstructionCode::Index {
+            Instruction::Index {
+                destination,
+                collection,
+                index,
+            } => InstructionCode::Index {
                 destination: *destination,
                 collection: collection.clone(),
                 index: index.clone(),
             },
-            Instruction::Length { destination, collection } => InstructionCode::Length {
+            Instruction::Length {
+                destination,
+                collection,
+            } => InstructionCode::Length {
                 destination: *destination,
                 collection: collection.clone(),
             },
@@ -168,7 +175,16 @@ impl std::fmt::Display for InstructionCode {
                 right,
             } => write!(f, "%{} = {} {} {}", destination, left, operator, right),
             InstructionCode::MakeList { destination, items } => {
-                write!(f, "%{} = LIST {}", destination, items.iter().map(|v| v.to_string()).collect::<Vec<_>>().join(", "))
+                write!(
+                    f,
+                    "%{} = LIST {}",
+                    destination,
+                    items
+                        .iter()
+                        .map(|v| v.to_string())
+                        .collect::<Vec<_>>()
+                        .join(", ")
+                )
             }
             InstructionCode::Index {
                 destination,
