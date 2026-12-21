@@ -6,7 +6,11 @@ use crate::ast::BinaryOperator;
 use crate::bytecode::{EventKindCode, InstructionCode, Program};
 use crate::ir::Value;
 
-pub fn run(program: &Program) -> Result<(), String> {\n    run_with_options(program, crate::debugger::DebugOptions::default())\n}\n\npub fn run_with_options(program: &Program, options: crate::debugger::DebugOptions) -> Result<(), String> {
+pub fn run(program: &Program) -> Result<(), String> {
+    run_with_options(program, crate::debugger::DebugOptions::default())
+}
+
+pub fn run_with_options(program: &Program, options: crate::debugger::DebugOptions) -> Result<(), String> {
     let mut vm = Vm {
         variables: HashMap::new(),
         temporaries: HashMap::new(),
