@@ -3,7 +3,11 @@ use crate::lexer::Token;
 
 pub fn parse(tokens: &[Token]) -> Result<Program, String> {
     let mut parser = Parser { tokens, current: 0 };
-    Ok(Program { statements: parser.parse_statements(false)? })
+    let statements = parser.parse_statements(false)?;
+    if !parser.is_at_end() {
+        return Err(format!("Unexpected token: {:?}", parser.peek()));
+    }
+    Ok(Program { statements })
 }
 
 struct Parser<'a> {
@@ -24,7 +28,6 @@ impl<'a> Parser<'a> {
             statements.push(self.parse_statement()?);
             self.skip_newlines();
         }
-
         Ok(statements)
     }
 
@@ -44,22 +47,20 @@ impl<'a> Parser<'a> {
             Token::Repeat => {
                 let count = self.parse_expression(0)?;
                 self.consume(&Token::Times, "Expected TIMES after REPEAT count")?;
-                self.parse_block("REPEAT")?;
+                self.expect_colon_and_block("REPEAT")?;
                 let body = self.parse_statements(false)?;
                 self.consume(&Token::Dedent, "Expected an indented block after REPEAT")?;
                 Ok(Statement::Repeat { count, body })
             }
             Token::If => {
                 let condition = self.parse_expression(0)?;
-                self.consume(&Token::Colon, "Expected ':' after IF condition")?;
-                self.parse_block("IF")?;
+                self.expect_colon_and_block("IF")?;
                 let then_branch = self.parse_statements(true)?;
                 self.consume(&Token::Dedent, "Expected an indented block after IF")?;
 
                 let mut else_branch = Vec::new();
                 if self.match_token(&Token::Else) {
-                    self.consume(&Token::Colon, "Expected ':' after ELSE")?;
-                    self.parse_block("ELSE")?;
+                    self.expect_colon_and_block("ELSE")?;
                     else_branch = self.parse_statements(false)?;
                     self.consume(&Token::Dedent, "Expected an indented block after ELSE")?;
                 }
@@ -70,7 +71,8 @@ impl<'a> Parser<'a> {
         }
     }
 
-    fn parse_block(&mut self, keyword: &str) -> Result<(), String> {
+    fn expect_colon_and_block(&mut self, keyword: &str) -> Result<(), String> {
+        self.consume(&Token::Colon, &format!("Expected ':' after {}", keyword))?;
         self.skip_newlines();
         self.consume(&Token::Indent, &format!("Expected an indented block after {}", keyword))
     }
@@ -105,13 +107,8 @@ impl<'a> Parser<'a> {
             if precedence < min_precedence { break; }
             self.advance();
             let right = self.parse_expression(precedence + 1)?;
-            left = Expr::Binary {
-                left: Box::new(left),
-                operator,
-                right: Box::new(right),
-            };
+            left = Expr::Binary { left: Box::new(left), operator, right: Box::new(right) };
         }
-
         Ok(left)
     }
 
@@ -145,9 +142,7 @@ impl<'a> Parser<'a> {
 
     fn advance(&mut self) -> &Token {
         let token = &self.tokens[self.current];
-        if !matches!(token, Token::Eof) {
-            self.current += 1;
-        }
+        if !matches!(token, Token::Eof) { self.current += 1; }
         token
     }
 
