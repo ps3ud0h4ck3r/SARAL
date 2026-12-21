@@ -57,6 +57,14 @@ SARAL v0.1 supports:
 - `MUSIC "path/to/music.ogg"`
 - `STOP MUSIC`
 - `SCENE name:`
+- `WHEN START:`
+- `WHEN UPDATE:`
+- `WHEN KEY PRESSED "key":`
+- `WHEN entity TOUCHES entity:`
+- `WHEN CLICKED:`
+- `WHEN TIMER milliseconds:`
+- `WHEN "event":` or `WHEN EVENT_NAME:`
+- `EMIT "event"`
 - numbers, strings, and booleans
 - arithmetic and comparison operators
 - variables
@@ -149,6 +157,17 @@ cargo build --release
 - [ ] Debugger
 - [ ] Build EXE button
 
+### Phase 7, Events and interaction
+- [x] `WHEN` event handlers
+- [x] `START` event
+- [x] `UPDATE` event loop
+- [x] `KEY PRESSED` events
+- [x] `TOUCHES` events
+- [x] `CLICKED` events
+- [x] Timer events
+- [x] Custom events with `EMIT`
+- [x] Source-order event priority
+
 ### Phase 6, Game assets
 - [x] Sprite asset loading
 - [x] PNG / JPEG / BMP / WebP image decoding
@@ -175,3 +194,37 @@ Students should spend their time thinking about what they want to build, not fig
 ## License
 
 MIT
+
+
+## Events
+
+SARAL events use simple blocks:
+
+```srl
+WHEN START:
+    SHOW "Game ready"
+
+WHEN UPDATE:
+    CLEAR SCREEN
+    DRAW CIRCLE 30 AT 400 300
+    WAIT 16
+
+WHEN KEY PRESSED "SPACE":
+    SCORE 10
+
+WHEN hero TOUCHES star:
+    SCORE 10
+
+WHEN CLICKED:
+    SHOW "Mouse clicked"
+
+WHEN TIMER 1000:
+    SHOW "One second event"
+
+WHEN "LEVEL_UP":
+    SHOW "Level up!"
+
+EMIT "LEVEL_UP"
+```
+
+Event handlers are registered by the compiler and dispatched by the VM. `UPDATE` drives the frame loop, keyboard and mouse events are edge-triggered, collision events are checked against game entities, timers use milliseconds, and custom events are triggered with `EMIT`. Handlers are evaluated in source order, giving students a predictable event priority model.
