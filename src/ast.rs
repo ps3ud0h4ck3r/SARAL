@@ -64,6 +64,22 @@ pub enum Statement {
         collection: Expr,
         body: Vec<Statement>,
     },
+    Game {
+        name: Expr,
+        body: Vec<Statement>,
+    },
+    Player(String),
+    Object(String),
+    Position {
+        name: String,
+        x: Expr,
+        y: Expr,
+    },
+    Move {
+        name: String,
+        x: Expr,
+        y: Expr,
+    },
     ClearScreen,
     Wait(Expr),
     DrawCircle {
