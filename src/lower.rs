@@ -270,6 +270,12 @@ impl Lowerer {
             Expr::Number(value) => Operand::Constant(Value::Number(*value)),
             Expr::Boolean(value) => Operand::Constant(Value::Boolean(*value)),
             Expr::Identifier(name) => Operand::Variable(name.clone()),
+            Expr::KeyPressed(key) => {
+                let key = self.lower_expr(key);
+                let destination = self.temp();
+                self.instructions.push(Instruction::KeyPressed { destination, key });
+                Operand::Temporary(destination)
+            }
             Expr::List(items) => {
                 let items = items.iter().map(|item| self.lower_expr(item)).collect();
                 let destination = self.temp();
