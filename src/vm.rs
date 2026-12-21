@@ -671,6 +671,7 @@ impl Vm {
             }
         }
 
+        if options.inspect { crate::debugger::inspect(&self.variables); }
         if let Some(runtime) = graphics {
             runtime.finish()?;
         }
