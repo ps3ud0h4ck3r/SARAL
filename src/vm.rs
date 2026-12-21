@@ -12,6 +12,12 @@ pub fn run(program: &Program) -> Result<(), String> {
         call_stack: Vec::new(),
         entities: HashMap::new(),
         game_name: None,
+        score: 0.0,
+        lives: 0.0,
+        initial_lives: 0.0,
+        initial_positions: HashMap::new(),
+        game_over: false,
+        rng_state: 0x9E3779B97F4A7C15,
     };
     vm.execute(program)
 }
@@ -332,14 +338,6 @@ impl Vm {
         Ok(())
     }
 
-    fn create_entity(&mut self, name: &str, kind: EntityKind) -> Result<(), String> {
-        if self.entities.contains_key(name) {
-            return Err(format!("Entity '{}' already exists", name));
-        }
-        self.entities.insert(name.to_string(), Entity { x: 0.0, y: 0.0, kind });
-        Ok(())
-    }
-
     fn set_position(&mut self, name: &str, x: Value, y: Value, command: &str) -> Result<(), String> {
         let x = number(x, &format!("{} x", command))?;
         let y = number(y, &format!("{} y", command))?;
@@ -347,6 +345,7 @@ impl Vm {
             .ok_or_else(|| format!("Unknown entity '{}'", name))?;
         entity.x = x;
         entity.y = y;
+        self.initial_positions.entry(name.to_string()).or_insert((x, y));
         Ok(())
     }
 
