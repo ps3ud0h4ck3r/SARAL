@@ -33,3 +33,11 @@ FOR student IN students:
 # Graphics
 DRAW CIRCLE 100 AT 200 180
 DRAW RECTANGLE 240 140 AT 600 420
+
+# Animation example
+SET x = 100
+REPEAT 120 TIMES:
+    CLEAR SCREEN
+    DRAW CIRCLE 30 AT x 300
+    WAIT 16
+    SET x = x + 4
