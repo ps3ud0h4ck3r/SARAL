@@ -109,3 +109,32 @@ fn compiles_ir_to_bytecode_without_labels() {
             )
     }));
 }
+
+#[test]
+fn parses_function_definition_and_call() {
+    let source = "FUNCTION greet:\n    SHOW \"Hello from function\"\nCALL greet\n";
+    let program = parser::parse(&lexer::lex(source)).expect("function program should parse");
+    assert_eq!(program.statements.len(), 2);
+    assert!(matches!(program.statements[0], crate::ast::Statement::Function { .. }));
+    assert!(matches!(program.statements[1], crate::ast::Statement::Call { .. }));
+}
+
+#[test]
+fn lowers_function_call() {
+    let source = "FUNCTION greet:\n    SHOW \"Hello\"\nCALL greet\n";
+    let ast = parser::parse(&lexer::lex(source)).expect("program should parse");
+    let ir = lower::lower(&ast);
+    assert!(ir.instructions.iter().any(|i| matches!(i, ir::Instruction::FunctionStart { .. })));
+    assert!(ir.instructions.iter().any(|i| matches!(i, ir::Instruction::Call { .. })));
+    assert!(ir.instructions.iter().any(|i| matches!(i, ir::Instruction::Return)));
+}
+
+#[test]
+fn compiles_function_call_to_bytecode() {
+    let source = "FUNCTION greet:\n    SHOW \"Hello\"\nCALL greet\n";
+    let ast = parser::parse(&lexer::lex(source)).expect("program should parse");
+    let ir = lower::lower(&ast);
+    let bytecode = bytecode::compile(&ir).expect("function should compile");
+    assert!(bytecode.instructions.iter().any(|i| matches!(i, bytecode::InstructionCode::Call { .. })));
+    assert!(bytecode.instructions.iter().any(|i| matches!(i, bytecode::InstructionCode::Return)));
+}
