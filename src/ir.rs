@@ -110,12 +110,28 @@ impl std::fmt::Display for Instruction {
                 right,
             } => write!(f, "%{} = {} {} {}", destination, left, operator, right),
             Instruction::MakeList { destination, items } => {
-                write!(f, "%{} = LIST {}", destination, items.iter().map(|v| v.to_string()).collect::<Vec<_>>().join(", "))
+                write!(
+                    f,
+                    "%{} = LIST {}",
+                    destination,
+                    items
+                        .iter()
+                        .map(|v| v.to_string())
+                        .collect::<Vec<_>>()
+                        .join(", ")
+                )
             }
-            Instruction::Index { destination, collection, index } => {
+            Instruction::Index {
+                destination,
+                collection,
+                index,
+            } => {
                 write!(f, "%{} = INDEX {}[{}]", destination, collection, index)
             }
-            Instruction::Length { destination, collection } => {
+            Instruction::Length {
+                destination,
+                collection,
+            } => {
                 write!(f, "%{} = LENGTH {}", destination, collection)
             }
             Instruction::Print(value) => write!(f, "PRINT {}", value),
