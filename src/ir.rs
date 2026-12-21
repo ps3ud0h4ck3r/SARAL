@@ -95,6 +95,12 @@ pub enum Instruction {
     Restart,
     Random { destination: usize, max: Operand },
     Touches { destination: usize, left: String, right: String },
+    Sprite { name: String, path: Operand },
+    Background { path: Operand },
+    Sound { path: Operand },
+    Music { path: Operand },
+    StopMusic,
+    SceneStart { name: String },
     Return,
 }
 
@@ -225,6 +231,12 @@ impl std::fmt::Display for Instruction {
             Instruction::Restart => write!(f, "RESTART"),
             Instruction::Random { destination, max } => write!(f, "%{} = RANDOM {}", destination, max),
             Instruction::Touches { destination, left, right } => write!(f, "%{} = TOUCHES {} {}", destination, left, right),
+            Instruction::Sprite { name, path } => write!(f, "SPRITE {} {}", name, path),
+            Instruction::Background { path } => write!(f, "BACKGROUND {}", path),
+            Instruction::Sound { path } => write!(f, "SOUND {}", path),
+            Instruction::Music { path } => write!(f, "MUSIC {}", path),
+            Instruction::StopMusic => write!(f, "STOP MUSIC"),
+            Instruction::SceneStart { name } => write!(f, "SCENE {}", name),
             Instruction::Return => write!(f, "RETURN"),
         }
     }
