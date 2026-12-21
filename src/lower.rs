@@ -218,8 +218,12 @@ impl Lowerer {
                 let height = self.lower_expr(height);
                 let x = self.lower_expr(x);
                 let y = self.lower_expr(y);
-                self.instructions
-                    .push(Instruction::DrawRectangle { width, height, x, y });
+                self.instructions.push(Instruction::DrawRectangle {
+                    width,
+                    height,
+                    x,
+                    y,
+                });
             }
             Statement::Function { .. } => {}
             Statement::If {
