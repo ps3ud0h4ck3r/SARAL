@@ -31,6 +31,10 @@ pub enum Instruction {
         operator: BinaryOperator,
         right: Operand,
     },
+    KeyPressed {
+        destination: usize,
+        key: Operand,
+    },
     MakeList {
         destination: usize,
         items: Vec<Operand>,
@@ -130,6 +134,9 @@ impl std::fmt::Display for Instruction {
                 operator,
                 right,
             } => write!(f, "%{} = {} {} {}", destination, left, operator, right),
+            Instruction::KeyPressed { destination, key } => {
+                write!(f, "%{} = KEY PRESSED {}", destination, key)
+            }
             Instruction::MakeList { destination, items } => {
                 write!(
                     f,
