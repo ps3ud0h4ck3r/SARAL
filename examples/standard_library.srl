@@ -1,0 +1,45 @@
+# SARAL Phase 11, Standard Library
+
+SET name = "  Riya Sharma  "
+
+SHOW LENGTH(name)
+SHOW UPPER(name)
+SHOW LOWER(name)
+SHOW TRIM(name)
+SHOW CONTAINS(name, "Riya")
+SHOW REPLACE(name, "Riya", "SARAL")
+SHOW SUBSTRING(name, 2, 6)
+
+SET words = SPLIT("SARAL,is,simple", ",")
+SHOW words
+SHOW JOIN(words, " ")
+
+SET numbers = [5, 2, 9, 1, 5]
+SHOW SORT(numbers)
+SHOW REVERSE(numbers)
+SHOW ADD(numbers, 10)
+SHOW REMOVE(numbers, 2)
+SHOW CHOICE(["RED", "GREEN", "BLUE"])
+SHOW RANDOM_INT(1, 100)
+
+SHOW "Time: " + TIME()
+SHOW "Date: " + DATE()
+SHOW "Year: " + YEAR()
+
+SHOW TO_NUMBER("123.5")
+SHOW TO_STRING(123)
+SHOW TO_BOOL("true")
+SHOW TYPE_OF(numbers)
+
+SET data = JSON_PARSE("{\"name\":\"Riya\",\"class\":7}")
+SHOW JSON_GET("{\"student\":{\"name\":\"Riya\"}}", "student.name")
+SHOW JSON_STRINGIFY(data)
+
+WRITE_FILE("saral_notes.txt", "SARAL makes programming simple.\\n")
+APPEND_FILE("saral_notes.txt", "Standard library is useful.")
+SHOW FILE_EXISTS("saral_notes.txt")
+SHOW READ_FILE("saral_notes.txt")
+
+# Networking examples require an internet connection:
+# SHOW HTTP_GET("https://example.com")
+# SHOW HTTP_POST("https://example.com/api", "{\"hello\":\"saral\"}")
