@@ -1,0 +1,5 @@
+LESSON "Computer Basics":
+    SHOW "A computer follows instructions to perform tasks."
+
+FLASHCARD "What does CPU stand for?" "Central Processing Unit"
+FLASHCARD "What is RAM?" "Random Access Memory"
