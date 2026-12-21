@@ -5,6 +5,7 @@ pub enum Value {
     String(String),
     Number(f64),
     Boolean(bool),
+    List(Vec<Value>),
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -29,6 +30,19 @@ pub enum Instruction {
         left: Operand,
         operator: BinaryOperator,
         right: Operand,
+    },
+    MakeList {
+        destination: usize,
+        items: Vec<Operand>,
+    },
+    Index {
+        destination: usize,
+        collection: Operand,
+        index: Operand,
+    },
+    Length {
+        destination: usize,
+        collection: Operand,
     },
     Print(Operand),
     Input {
@@ -95,6 +109,15 @@ impl std::fmt::Display for Instruction {
                 operator,
                 right,
             } => write!(f, "%{} = {} {} {}", destination, left, operator, right),
+            Instruction::MakeList { destination, items } => {
+                write!(f, "%{} = LIST {}", destination, items.iter().map(|v| v.to_string()).collect::<Vec<_>>().join(", "))
+            }
+            Instruction::Index { destination, collection, index } => {
+                write!(f, "%{} = INDEX {}[{}]", destination, collection, index)
+            }
+            Instruction::Length { destination, collection } => {
+                write!(f, "%{} = LENGTH {}", destination, collection)
+            }
             Instruction::Print(value) => write!(f, "PRINT {}", value),
             Instruction::Input { prompt, target } => {
                 write!(f, "INPUT {} -> {}", prompt, target)
