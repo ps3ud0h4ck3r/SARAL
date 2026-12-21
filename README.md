@@ -248,12 +248,12 @@ Quiz:
 ```srl
 QUIZ "Science Challenge":
     QUESTION "Which planet is known as the Red Planet?"
+    RANDOMIZE
     OPTIONS:
         "Earth"
         "Mars"
         "Jupiter"
         "Venus"
-    RANDOMIZE
     ANSWER "Mars"
     POINTS 10
 ```
@@ -274,4 +274,4 @@ LESSON "Fractions":
     CALCULATE 1 + 1
 ```
 
-Educational games and math challenges are built by combining these primitives with the existing `GAME`, graphics, input, random, `CALCULATE`, and `SOLVE` capabilities.
+Educational games and math challenges are built by combining these primitives with the existing `GAME`, graphics, input, random, and `CALCULATE` capabilities.
