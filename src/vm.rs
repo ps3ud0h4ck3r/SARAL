@@ -193,6 +193,52 @@ impl Vm {
                     self.variables.insert(name.clone(), value);
                     pc += 1;
                 }
+                InstructionCode::MathCall { destination, name, arguments } => {
+                    let values = arguments.iter().map(|a| self.resolve(a)).collect::<Result<Vec<_>, _>>()?;
+                    let value = math_call(name, values)?;
+                    self.temporaries.insert(*destination, value);
+                    pc += 1;
+                }
+                InstructionCode::Solve { variable, a, b, c, d } => {
+                    let denominator = a - c;
+                    if denominator.abs() < 1e-12 {
+                        if (b - d).abs() < 1e-12 {
+                            return Err("SOLVE has infinitely many solutions".into());
+                        }
+                        return Err("SOLVE has no solution".into());
+                    }
+                    let answer = (d - b) / denominator;
+                    self.variables.insert(variable.clone(), Value::Number(answer));
+                    println!("{} = {}", variable, answer);
+                    pc += 1;
+                }
+                InstructionCode::Graph { x, y } => {
+                    let xs = match self.resolve(x)? { Value::List(v) => v, _ => return Err("GRAPH X values must be a list".into()) };
+                    let ys = match self.resolve(y)? { Value::List(v) => v, _ => return Err("GRAPH Y values must be a list".into()) };
+                    if xs.len() != ys.len() {
+                        return Err("GRAPH requires X and Y lists of equal length".into());
+                    }
+                    if xs.is_empty() {
+                        pc += 1;
+                        continue;
+                    }
+                    let xs: Vec<f64> = xs.into_iter().map(|v| number(v, "GRAPH X") ).collect::<Result<_,_>>()?;
+                    let ys: Vec<f64> = ys.into_iter().map(|v| number(v, "GRAPH Y") ).collect::<Result<_,_>>()?;
+                    let min_x = xs.iter().copied().fold(f64::INFINITY, f64::min);
+                    let max_x = xs.iter().copied().fold(f64::NEG_INFINITY, f64::max);
+                    let min_y = ys.iter().copied().fold(f64::INFINITY, f64::min);
+                    let max_y = ys.iter().copied().fold(f64::NEG_INFINITY, f64::max);
+                    let sx = if (max_x-min_x).abs() < 1e-12 { 1.0 } else { 700.0/(max_x-min_x) };
+                    let sy = if (max_y-min_y).abs() < 1e-12 { 1.0 } else { 500.0/(max_y-min_y) };
+                    if graphics.is_none() { graphics = Some(crate::graphics::Runtime::new()?); }
+                    for (xv, yv) in xs.iter().zip(ys.iter()) {
+                        let px = ((xv-min_x)*sx + 50.0).clamp(0.0, 799.0) as usize;
+                        let py = (550.0 - (yv-min_y)*sy).clamp(0.0, 599.0) as usize;
+                        graphics.as_mut().unwrap().draw(crate::graphics::Command::Circle { radius: 3, x: px, y: py });
+                    }
+                    graphics.as_mut().unwrap().present()?;
+                    pc += 1;
+                }
                 InstructionCode::Binary {
                     destination,
                     left,
@@ -712,6 +758,7 @@ fn binary(left: Value, operator: BinaryOperator, right: Value) -> Result<Value, 
             numbers(left, right, |a, b| a / b)
         }
         Modulo => numbers(left, right, |a, b| a % b),
+        Power => numbers(left, right, |a, b| a.powf(b)),
         Equal => Ok(Value::Boolean(values_equal(&left, &right))),
         NotEqual => Ok(Value::Boolean(!values_equal(&left, &right))),
         Greater => compare_numbers(left, right, |a, b| a > b),
@@ -783,4 +830,116 @@ fn bot_match(input: &str, phrase: &str) -> bool {
     let input = input.trim().to_ascii_lowercase();
     let phrase = phrase.trim().to_ascii_lowercase();
     !phrase.is_empty() && (input == phrase || input.contains(&phrase) || phrase.contains(&input))
+}
+
+
+fn math_call(name: &str, args: Vec<Value>) -> Result<Value, String> {
+    let name = name.to_ascii_uppercase();
+    let mut nums = Vec::new();
+    for arg in args {
+        match arg {
+            Value::Number(v) => nums.push(v),
+            Value::List(values) => {
+                for value in values {
+                    nums.push(number(value, &name)?);
+                }
+            }
+            _ => return Err(format!("{} expects numbers or a list of numbers", name)),
+        }
+    }
+
+    let one = |f: fn(f64) -> f64, label: &str, nums: &[f64]| -> Result<Value, String> {
+        if nums.len() != 1 { return Err(format!("{} expects 1 argument", label)); }
+        Ok(Value::Number(f(nums[0])))
+    };
+
+    let result = match name.as_str() {
+        "PI" => {
+            if !nums.is_empty() { return Err("PI expects no arguments".into()); }
+            std::f64::consts::PI
+        }
+        "SQRT" => return one(|x| x.sqrt(), "SQRT", &nums),
+        "ABS" => return one(|x| x.abs(), "ABS", &nums),
+        "SIN" => return one(|x| x.sin(), "SIN", &nums),
+        "COS" => return one(|x| x.cos(), "COS", &nums),
+        "TAN" => return one(|x| x.tan(), "TAN", &nums),
+        "ASIN" => return one(|x| x.asin(), "ASIN", &nums),
+        "ACOS" => return one(|x| x.acos(), "ACOS", &nums),
+        "ATAN" => return one(|x| x.atan(), "ATAN", &nums),
+        "LN" => return one(|x| x.ln(), "LN", &nums),
+        "LOG10" => return one(|x| x.log10(), "LOG10", &nums),
+        "EXP" => return one(|x| x.exp(), "EXP", &nums),
+        "FLOOR" => return one(|x| x.floor(), "FLOOR", &nums),
+        "CEIL" => return one(|x| x.ceil(), "CEIL", &nums),
+        "ROUND" => return one(|x| x.round(), "ROUND", &nums),
+        "SUM" => nums.iter().sum(),
+        "MEAN" => {
+            if nums.is_empty() { return Err("MEAN needs at least one value".into()); }
+            nums.iter().sum::<f64>() / nums.len() as f64
+        }
+        "MEDIAN" => {
+            if nums.is_empty() { return Err("MEDIAN needs at least one value".into()); }
+            let mut v = nums.clone(); v.sort_by(|a,b| a.partial_cmp(b).unwrap());
+            if v.len() % 2 == 0 { (v[v.len()/2-1]+v[v.len()/2])/2.0 } else { v[v.len()/2] }
+        }
+        "MODE" => {
+            if nums.is_empty() { return Err("MODE needs at least one value".into()); }
+            let mut best = nums[0]; let mut best_count = 0usize;
+            for candidate in &nums {
+                let count = nums.iter().filter(|v| (**v-*candidate).abs() < 1e-12).count();
+                if count > best_count { best_count=count; best=*candidate; }
+            }
+            best
+        }
+        "MIN" => *nums.iter().min_by(|a,b| a.partial_cmp(b).unwrap()).ok_or("MIN needs at least one value")?,
+        "MAX" => *nums.iter().max_by(|a,b| a.partial_cmp(b).unwrap()).ok_or("MAX needs at least one value")?,
+        "RANGE" => {
+            if nums.is_empty() { return Err("RANGE needs at least one value".into()); }
+            nums.iter().fold(f64::NEG_INFINITY, |a,&b| a.max(b)) - nums.iter().fold(f64::INFINITY, |a,&b| a.min(b))
+        }
+        "COUNT" => nums.len() as f64,
+        "AREA_CIRCLE" => {
+            if nums.len()!=1 { return Err("AREA_CIRCLE expects radius".into()); }
+            std::f64::consts::PI * nums[0] * nums[0]
+        }
+        "CIRCUMFERENCE_CIRCLE" => {
+            if nums.len()!=1 { return Err("CIRCUMFERENCE_CIRCLE expects radius".into()); }
+            2.0 * std::f64::consts::PI * nums[0]
+        }
+        "AREA_RECTANGLE" => {
+            if nums.len()!=2 { return Err("AREA_RECTANGLE expects width and height".into()); }
+            nums[0]*nums[1]
+        }
+        "PERIMETER_RECTANGLE" => {
+            if nums.len()!=2 { return Err("PERIMETER_RECTANGLE expects width and height".into()); }
+            2.0*(nums[0]+nums[1])
+        }
+        "DISTANCE" => {
+            if nums.len()!=4 { return Err("DISTANCE expects x1, y1, x2, y2".into()); }
+            ((nums[2]-nums[0]).powi(2)+(nums[3]-nums[1]).powi(2)).sqrt()
+        }
+        "PYTHAGORAS" => {
+            if nums.len()!=2 { return Err("PYTHAGORAS expects two sides".into()); }
+            (nums[0].powi(2)+nums[1].powi(2)).sqrt()
+        }
+        "DEGREES" => {
+            if nums.len()!=1 { return Err("DEGREES expects radians".into()); }
+            nums[0].to_degrees()
+        }
+        "RADIANS" => {
+            if nums.len()!=1 { return Err("RADIANS expects degrees".into()); }
+            nums[0].to_radians()
+        }
+        "POW" => {
+            if nums.len()!=2 { return Err("POW expects base and exponent".into()); }
+            nums[0].powf(nums[1])
+        }
+        "LOG" => {
+            if nums.len()!=2 { return Err("LOG expects value and base".into()); }
+            nums[0].log(nums[1])
+        }
+        _ => return Err(format!("Unknown math function '{}'", name)),
+    };
+    if !result.is_finite() { return Err(format!("{} produced a non-finite result", name)); }
+    Ok(Value::Number(result))
 }
