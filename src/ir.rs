@@ -261,6 +261,7 @@ impl std::fmt::Display for Instruction {
             Instruction::StopMusic => write!(f, "STOP MUSIC"),
             Instruction::SceneStart { name } => write!(f, "SCENE {}", name),
             Instruction::Return => write!(f, "RETURN"),
+            _ => write!(f, "<IR instruction>"),
         }
     }
 }
