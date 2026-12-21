@@ -81,6 +81,47 @@ impl<'a> Parser<'a> {
                     token
                 )),
             },
+            Token::Game => {
+                let name = self.parse_expression(0)?;
+                self.expect_colon_and_block("GAME")?;
+                let body = self.parse_statements(false)?;
+                self.consume(&Token::Dedent, "Expected an indented block after GAME")?;
+                Ok(Statement::Game { name, body })
+            }
+            Token::Player => {
+                let name = match self.advance() {
+                    Token::Identifier(name) => name.clone(),
+                    _ => return Err("Expected a player name after PLAYER".into()),
+                };
+                Ok(Statement::Player(name))
+            }
+            Token::Object => {
+                let name = match self.advance() {
+                    Token::Identifier(name) => name.clone(),
+                    _ => return Err("Expected an object name after OBJECT".into()),
+                };
+                Ok(Statement::Object(name))
+            }
+            Token::Position => {
+                let name = match self.advance() {
+                    Token::Identifier(name) => name.clone(),
+                    _ => return Err("Expected an entity name after POSITION".into()),
+                };
+                self.consume(&Token::At, "Expected AT after entity name")?;
+                let x = self.parse_expression(0)?;
+                let y = self.parse_expression(0)?;
+                Ok(Statement::Position { name, x, y })
+            }
+            Token::Move => {
+                let name = match self.advance() {
+                    Token::Identifier(name) => name.clone(),
+                    _ => return Err("Expected an entity name after MOVE".into()),
+                };
+                self.consume(&Token::To, "Expected TO after entity name")?;
+                let x = self.parse_expression(0)?;
+                let y = self.parse_expression(0)?;
+                Ok(Statement::Move { name, x, y })
+            }
             Token::Call => {
                 let name = match self.advance() {
                     Token::Identifier(name) => name.clone(),
