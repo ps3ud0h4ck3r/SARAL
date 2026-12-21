@@ -43,6 +43,9 @@ pub enum Instruction {
         target: usize,
     },
     Label(usize),
+    FunctionStart { name: String },
+    Call { name: String },
+    Return,
 }
 
 #[derive(Debug, Clone, PartialEq, Default)]
@@ -95,6 +98,9 @@ impl std::fmt::Display for Instruction {
                 write!(f, "JUMP_IF_FALSE {} L{}", condition, target)
             }
             Instruction::Label(label) => write!(f, "L{}:", label),
+            Instruction::FunctionStart { name } => write!(f, "FUNCTION {}:", name),
+            Instruction::Call { name } => write!(f, "CALL {}", name),
+            Instruction::Return => write!(f, "RETURN"),
         }
     }
 }
