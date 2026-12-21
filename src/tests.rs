@@ -334,3 +334,27 @@ fn parses_and_compiles_game_primitives() {
     let bytecode = bytecode::compile(&ir).expect("game should compile");
     assert!(bytecode.instructions.iter().any(|i| matches!(i, bytecode::InstructionCode::Move { .. })));
 }
+
+
+#[test]
+fn parses_complete_game_mechanics() {
+    let source = "GAME \"Runner\":\n    PLAYER hero\n    OBJECT star\n    POSITION hero AT 100 100\n    POSITION star AT 140 100\n    VELOCITY star 2 0\n    BOUNDARY star 0 800 0 600\n    LIVES 3\n    SCORE 10\n    IF hero TOUCHES star:\n        SCORE 10\n        GAME OVER\n    RESTART\n";
+    let ast = parser::parse(&lexer::lex(source)).expect("game mechanics should parse");
+    let ir = lower::lower(&ast);
+    assert!(ir.instructions.iter().any(|i| matches!(i, ir::Instruction::Touches { .. })));
+    assert!(ir.instructions.iter().any(|i| matches!(i, ir::Instruction::Velocity { .. })));
+    assert!(ir.instructions.iter().any(|i| matches!(i, ir::Instruction::Boundary { .. })));
+    assert!(ir.instructions.iter().any(|i| matches!(i, ir::Instruction::Score(_))));
+    assert!(ir.instructions.iter().any(|i| matches!(i, ir::Instruction::Lives(_))));
+    assert!(ir.instructions.iter().any(|i| matches!(i, ir::Instruction::GameOver)));
+    assert!(ir.instructions.iter().any(|i| matches!(i, ir::Instruction::Restart)));
+    assert!(ir.instructions.iter().any(|i| matches!(i, ir::Instruction::Random { .. })) == false);
+    bytecode::compile(&ir).expect("complete game should compile");
+}
+
+#[test]
+fn parses_random_expression() {
+    let ast = parser::parse(&lexer::lex("SET x = RANDOM 800\n")).expect("random should parse");
+    let ir = lower::lower(&ast);
+    assert!(ir.instructions.iter().any(|i| matches!(i, ir::Instruction::Random { .. })));
+}
