@@ -77,13 +77,11 @@ impl Runtime {
                 Instruction::Jump { target } => {
                     pc = self.jump_to(*target)?;
                 }
-                Instruction::JumpIfFalse { condition, target } => {
-                    match self.resolve(condition)? {
-                        Value::Boolean(true) => pc += 1,
-                        Value::Boolean(false) => pc = self.jump_to(*target)?,
-                        _ => return Err("IF condition must be TRUE or FALSE".into()),
-                    }
-                }
+                Instruction::JumpIfFalse { condition, target } => match self.resolve(condition)? {
+                    Value::Boolean(true) => pc += 1,
+                    Value::Boolean(false) => pc = self.jump_to(*target)?,
+                    _ => return Err("IF condition must be TRUE or FALSE".into()),
+                },
                 Instruction::Label(_) => pc += 1,
             }
         }
