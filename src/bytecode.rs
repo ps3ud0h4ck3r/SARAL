@@ -17,6 +17,19 @@ pub enum InstructionCode {
         operator: BinaryOperator,
         right: Operand,
     },
+    MakeList {
+        destination: usize,
+        items: Vec<Operand>,
+    },
+    Index {
+        destination: usize,
+        collection: Operand,
+        index: Operand,
+    },
+    Length {
+        destination: usize,
+        collection: Operand,
+    },
     Print(Operand),
     Input {
         prompt: Operand,
@@ -81,6 +94,19 @@ pub fn compile(ir: &IrProgram) -> Result<Program, String> {
                 operator: *operator,
                 right: right.clone(),
             },
+            Instruction::MakeList { destination, items } => InstructionCode::MakeList {
+                destination: *destination,
+                items: items.clone(),
+            },
+            Instruction::Index { destination, collection, index } => InstructionCode::Index {
+                destination: *destination,
+                collection: collection.clone(),
+                index: index.clone(),
+            },
+            Instruction::Length { destination, collection } => InstructionCode::Length {
+                destination: *destination,
+                collection: collection.clone(),
+            },
             Instruction::Print(value) => InstructionCode::Print(value.clone()),
             Instruction::Input { prompt, target } => InstructionCode::Input {
                 prompt: prompt.clone(),
@@ -141,6 +167,15 @@ impl std::fmt::Display for InstructionCode {
                 operator,
                 right,
             } => write!(f, "%{} = {} {} {}", destination, left, operator, right),
+            InstructionCode::MakeList { destination, items } => {
+                write!(f, "%{} = LIST {}", destination, items.iter().map(|v| v.to_string()).collect::<Vec<_>>().join(", "))
+            }
+            InstructionCode::Index { destination, collection, index } => {
+                write!(f, "%{} = INDEX {}[{}]", destination, collection, index)
+            }
+            InstructionCode::Length { destination, collection } => {
+                write!(f, "%{} = LENGTH {}", destination, collection)
+            }
             InstructionCode::Print(value) => write!(f, "PRINT {}", value),
             InstructionCode::Input { prompt, target } => {
                 write!(f, "INPUT {} -> {}", prompt, target)
