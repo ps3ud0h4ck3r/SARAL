@@ -67,10 +67,7 @@ impl<'a> Parser<'a> {
                 };
                 self.expect_colon_and_block("FUNCTION")?;
                 let body = self.parse_statements(false)?;
-                self.consume(
-                    &Token::Dedent,
-                    "Expected an indented block after FUNCTION",
-                )?;
+                self.consume(&Token::Dedent, "Expected an indented block after FUNCTION")?;
                 Ok(Statement::Function {
                     name,
                     parameters: Vec::new(),
