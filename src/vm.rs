@@ -71,6 +71,9 @@ impl Vm {
 
         loop {
             if pc >= program.instructions.len() {
+                if self.game_over {
+                    break;
+                }
                 if !start_fired {
                     start_fired = true;
                     if let Some(target) = start_handler {
