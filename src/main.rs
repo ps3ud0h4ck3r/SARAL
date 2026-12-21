@@ -6,6 +6,7 @@ mod ir;
 mod lexer;
 mod lower;
 mod parser;
+mod stdlib;
 mod vm;
 
 #[cfg(test)]
