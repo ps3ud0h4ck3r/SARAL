@@ -35,9 +35,9 @@ fn execute(statements: &[Statement], env: &mut HashMap<String, Value>) -> Result
             }
             Statement::Ask(prompt) => {
                 print!("{}", evaluate(prompt, env)?);
-                io::stdout().flush().map_err(|e| e.to_string())?;
+                io::stdout().flush().map_err(|e| format!("Could not flush output: {}", e))?;
                 let mut input = String::new();
-                io::stdin().read_line(&mut input).map_err(|e| e.to_string())?;
+                io::stdin().read_line(&mut input).map_err(|e| format!("Could not read input: {}", e))?;
                 env.insert("ANSWER".into(), Value::String(input.trim_end().to_string()));
             }
             Statement::Calculate(expr) => println!("{}", evaluate(expr, env)?),
@@ -46,9 +46,7 @@ fn execute(statements: &[Statement], env: &mut HashMap<String, Value>) -> Result
                     Value::Number(n) if n >= 0.0 && n.fract() == 0.0 => n as usize,
                     _ => return Err("REPEAT count must be a non-negative whole number".into()),
                 };
-                for _ in 0..times {
-                    execute(body, env)?;
-                }
+                for _ in 0..times { execute(body, env)?; }
             }
             Statement::If { condition, then_branch, else_branch } => match evaluate(condition, env)? {
                 Value::Boolean(true) => execute(then_branch, env)?,
@@ -72,7 +70,6 @@ fn evaluate(expr: &Expr, env: &HashMap<String, Value>) -> Result<Value, String> 
 
 fn binary(left: Value, operator: BinaryOperator, right: Value) -> Result<Value, String> {
     use BinaryOperator::*;
-
     match operator {
         Add => match (left, right) {
             (Value::Number(a), Value::Number(b)) => Ok(Value::Number(a + b)),
@@ -83,7 +80,13 @@ fn binary(left: Value, operator: BinaryOperator, right: Value) -> Result<Value, 
         },
         Subtract => numbers(left, right, |a, b| a - b),
         Multiply => numbers(left, right, |a, b| a * b),
-        Divide => numbers(left, right, |a, b| a / b),
+        Divide => {
+            match (&left, &right) {
+                (_, Value::Number(0.0)) => return Err("Cannot divide by zero".into()),
+                _ => {}
+            }
+            numbers(left, right, |a, b| a / b)
+        }
         Modulo => numbers(left, right, |a, b| a % b),
         Equal => Ok(Value::Boolean(values_equal(&left, &right))),
         NotEqual => Ok(Value::Boolean(!values_equal(&left, &right))),
