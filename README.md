@@ -21,6 +21,10 @@ The long-term architecture is:
    |
  SARAL IR
    |
+ SARAL IR
+   |
+ Bytecode / VM
+   |
  Live Runtime / Native Compiler
    |
  Preview / .exe
@@ -107,8 +111,8 @@ cargo build --release
 - [ ] Automated test suite
 
 ### Phase 2, SARAL runtime
-- [ ] SARAL IR
-- [ ] Bytecode or VM
+- [x] SARAL IR
+- [x] Bytecode / VM
 - [ ] Debugger
 - [ ] Live execution API
 - [ ] Hot reload
