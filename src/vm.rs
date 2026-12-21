@@ -199,12 +199,15 @@ impl Vm {
                     if graphics.is_none() {
                         graphics = Some(crate::graphics::Runtime::new()?);
                     }
-                    graphics.as_mut().unwrap().draw(crate::graphics::Command::Rectangle {
-                        width,
-                        height,
-                        x,
-                        y,
-                    });
+                    graphics
+                        .as_mut()
+                        .unwrap()
+                        .draw(crate::graphics::Command::Rectangle {
+                            width,
+                            height,
+                            x,
+                            y,
+                        });
                     pc += 1;
                 }
                 InstructionCode::Return => {
