@@ -19,6 +19,10 @@ pub fn run(program: &Program) -> Result<(), String> {
         initial_positions: HashMap::new(),
         game_over: false,
         rng_state: 0x9E3779B97F4A7C15,
+        quiz_score: 0.0,
+        quiz_correct: false,
+        quiz_deadline: None,
+        quiz_randomize: false,
     };
     vm.execute(program)
 }
@@ -135,7 +139,6 @@ impl Vm {
                 continue;
             }
 
-            match &program.instructions[pc] {
             match &program.instructions[pc] {
                 InstructionCode::Load { destination, value } => {
                     let value = self.resolve(value)?;
@@ -271,6 +274,102 @@ impl Vm {
                 }
                 InstructionCode::EventReturn => {
                     pc = event_stack.pop().ok_or_else(|| "EVENT RETURN used outside an event handler".to_string())?;
+                }
+                InstructionCode::QuizStart { name } => {
+                    let name = match self.resolve(name)? {
+                        Value::String(v) => v,
+                        _ => return Err("QUIZ name must be a string".into()),
+                    };
+                    println!("\n=== {} ===", name);
+                    self.quiz_score = 0.0;
+                    self.quiz_correct = false;
+                    self.quiz_deadline = None;
+                    self.quiz_randomize = false;
+                    pc += 1;
+                }
+                InstructionCode::QuizQuestion { question } => {
+                    println!("\n{}", self.resolve(question)?);
+                    self.quiz_correct = false;
+                    pc += 1;
+                }
+                InstructionCode::QuizOptions { options } => {
+                    let mut values = options.iter()
+                        .map(|option| self.resolve(option))
+                        .collect::<Result<Vec<_>, _>>()?;
+                    if self.quiz_randomize {
+                        for i in (1..values.len()).rev() {
+                            self.rng_state = self.rng_state.wrapping_mul(6364136223846793005).wrapping_add(1);
+                            let j = (self.rng_state as usize) % (i + 1);
+                            values.swap(i, j);
+                        }
+                        self.quiz_randomize = false;
+                    }
+                    for (index, value) in values.iter().enumerate() {
+                        println!("{}. {}", index + 1, value);
+                    }
+                    pc += 1;
+                }
+                InstructionCode::QuizAnswer { answer } => {
+                    let expected = self.resolve(answer)?;
+                    if let Some(deadline) = self.quiz_deadline {
+                        if Instant::now() >= deadline {
+                            println!("Time's up!");
+                            self.quiz_correct = false;
+                            self.quiz_deadline = None;
+                            pc += 1;
+                            continue;
+                        }
+                    }
+                    print!("Your answer: ");
+                    io::stdout().flush().map_err(|e| format!("Could not flush output: {}", e))?;
+                    let mut input = String::new();
+                    io::stdin().read_line(&mut input).map_err(|e| format!("Could not read input: {}", e))?;
+                    let actual = input.trim();
+                    let expected = expected.to_string().trim_matches('"').to_string();
+                    self.quiz_correct = actual.eq_ignore_ascii_case(&expected);
+                    if self.quiz_correct {
+                        println!("Correct!");
+                    } else {
+                        println!("Not quite. Correct answer: {}", expected);
+                    }
+                    pc += 1;
+                }
+                InstructionCode::QuizScore { points } => {
+                    let points = number(self.resolve(points)?, "POINTS")?;
+                    if points < 0.0 {
+                        return Err("POINTS cannot be negative".into());
+                    }
+                    if self.quiz_correct {
+                        self.quiz_score += points;
+                    }
+                    println!("Quiz Score: {}", self.quiz_score);
+                    pc += 1;
+                }
+                InstructionCode::QuizTimer { milliseconds } => {
+                    let milliseconds = number(self.resolve(milliseconds)?, "QUIZ TIMER")?;
+                    if milliseconds < 0.0 {
+                        return Err("QUIZ TIMER cannot be negative".into());
+                    }
+                    self.quiz_deadline = Some(Instant::now() + Duration::from_millis(milliseconds as u64));
+                    println!("Time limit: {} ms", milliseconds as u64);
+                    pc += 1;
+                }
+                InstructionCode::QuizRandomize => {
+                    self.quiz_randomize = true;
+                    pc += 1;
+                }
+                InstructionCode::Flashcard { front, back } => {
+                    println!("\n{}", self.resolve(front)?);
+                    print!("Press ENTER to reveal the answer...");
+                    io::stdout().flush().map_err(|e| format!("Could not flush output: {}", e))?;
+                    let mut input = String::new();
+                    io::stdin().read_line(&mut input).map_err(|e| format!("Could not read input: {}", e))?;
+                    println!("{}", self.resolve(back)?);
+                    pc += 1;
+                }
+                InstructionCode::LessonStart { name } => {
+                    println!("\n=== Lesson: {} ===", self.resolve(name)?);
+                    pc += 1;
                 }
                 InstructionCode::GameStart { name } => {
                     let name = match self.resolve(name)? {
