@@ -116,9 +116,8 @@ impl Lowerer {
                     self.lower_statement(statement);
                 }
 
-                self.instructions.push(Instruction::Jump {
-                    target: end_label,
-                });
+                self.instructions
+                    .push(Instruction::Jump { target: end_label });
                 self.instructions.push(Instruction::Label(else_label));
 
                 for statement in else_branch {
