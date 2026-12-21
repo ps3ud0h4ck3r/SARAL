@@ -67,10 +67,14 @@ pub enum Instruction {
     },
     DrawCircle {
         radius: Operand,
+        x: Operand,
+        y: Operand,
     },
     DrawRectangle {
         width: Operand,
         height: Operand,
+        x: Operand,
+        y: Operand,
     },
     Return,
 }
