@@ -61,7 +61,8 @@ impl Vm {
                         graphics = Some(crate::graphics::Runtime::new()?);
                     }
                     let pressed = graphics.as_mut().unwrap().key_pressed(&key_name)?;
-                    self.temporaries.insert(*destination, Value::Boolean(pressed));
+                    self.temporaries
+                        .insert(*destination, Value::Boolean(pressed));
                     pc += 1;
                 }
                 InstructionCode::MakeList { destination, items } => {
