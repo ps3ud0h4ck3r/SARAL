@@ -399,6 +399,7 @@ fn parses_custom_event_identifier() {
 fn parses_and_compiles_phase8_quiz() {
     let source = r#"QUIZ "Science Challenge":
     QUESTION "Which planet is known as the Red Planet?"
+    RANDOMIZE
     OPTIONS:
         "Earth"
         "Mars"
@@ -407,7 +408,6 @@ fn parses_and_compiles_phase8_quiz() {
     ANSWER "Mars"
     POINTS 10
     TIMER 30000
-    RANDOMIZE
 "#;
     let ast = parser::parse(&lexer::lex(source)).expect("quiz should parse");
     let ir = lower::lower(&ast);
