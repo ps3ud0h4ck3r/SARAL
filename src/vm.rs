@@ -289,10 +289,10 @@ fn point(x: Value, y: Value) -> Result<(usize, usize), String> {
     match (x, y) {
         (Value::Number(x), Value::Number(y)) if x >= 0.0 && y >= 0.0 => {
             Ok((x as usize, y as usize))
-        },
+        }
         (Value::Number(_), Value::Number(_)) => {
             Err("Graphics coordinates cannot be negative".into())
-        },
+        }
         _ => Err("Graphics coordinates must be numbers".into()),
     }
 }
