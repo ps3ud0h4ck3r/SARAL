@@ -250,10 +250,22 @@ fn parses_and_compiles_drawing() {
     assert!(matches!(ast.statements[1], crate::ast::Statement::DrawRectangle { .. }));
 
     let ir = lower::lower(&ast);
-    assert!(ir.instructions.iter().any(|i| matches!(i, ir::Instruction::DrawCircle { .. })));
-    assert!(ir.instructions.iter().any(|i| matches!(i, ir::Instruction::DrawRectangle { .. })));
+    assert!(ir
+        .instructions
+        .iter()
+        .any(|i| matches!(i, ir::Instruction::DrawCircle { .. })));
+    assert!(ir
+        .instructions
+        .iter()
+        .any(|i| matches!(i, ir::Instruction::DrawRectangle { .. })));
 
     let bytecode = bytecode::compile(&ir).expect("drawing should compile");
-    assert!(bytecode.instructions.iter().any(|i| matches!(i, bytecode::InstructionCode::DrawCircle { .. })));
-    assert!(bytecode.instructions.iter().any(|i| matches!(i, bytecode::InstructionCode::DrawRectangle { .. })));
+    assert!(bytecode
+        .instructions
+        .iter()
+        .any(|i| matches!(i, bytecode::InstructionCode::DrawCircle { .. })));
+    assert!(bytecode
+        .instructions
+        .iter()
+        .any(|i| matches!(i, bytecode::InstructionCode::DrawRectangle { .. })));
 }
