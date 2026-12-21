@@ -2,7 +2,6 @@ use crate::ast::BinaryOperator;
 use crate::ir::{EventKind, Instruction, Operand, Program as IrProgram};
 
 #[derive(Debug, Clone, PartialEq)]
-#[derive(Debug, Clone, PartialEq)]
 pub enum EventKindCode {
     Start,
     Update,
@@ -13,6 +12,7 @@ pub enum EventKindCode {
     Custom(String),
 }
 
+#[derive(Debug, Clone, PartialEq)]
 pub enum InstructionCode {
     Load {
         destination: usize,
