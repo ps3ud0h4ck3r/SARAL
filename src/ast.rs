@@ -118,6 +118,15 @@ pub enum Statement {
     Music { path: Expr },
     StopMusic,
     Scene { name: String },
+    Quiz { name: Expr, body: Vec<Statement> },
+    Question(Expr),
+    Options(Vec<Expr>),
+    QuizAnswer(Expr),
+    QuizScore(Expr),
+    QuizTimer(Expr),
+    QuizRandomize,
+    Flashcard { front: Expr, back: Expr },
+    Lesson { name: Expr, body: Vec<Statement> },
 }
 
 #[derive(Debug, Clone, PartialEq)]
