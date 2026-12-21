@@ -44,6 +44,15 @@ pub enum Statement {
         then_branch: Vec<Statement>,
         else_branch: Vec<Statement>,
     },
+    Function {
+        name: String,
+        parameters: Vec<String>,
+        body: Vec<Statement>,
+    },
+    Call {
+        name: String,
+        arguments: Vec<Expr>,
+    },
 }
 
 #[derive(Debug, Clone, PartialEq)]
