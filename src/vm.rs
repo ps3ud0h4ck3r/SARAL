@@ -20,7 +20,10 @@ pub fn run(program: &Program) -> Result<(), String> {
 struct Entity {
     x: f64,
     y: f64,
+    vx: f64,
+    vy: f64,
     kind: EntityKind,
+    bounds: Option<(f64, f64, f64, f64)>,
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -40,6 +43,12 @@ struct Vm {
     call_stack: Vec<CallFrame>,
     entities: HashMap<String, Entity>,
     game_name: Option<String>,
+    score: f64,
+    lives: f64,
+    initial_lives: f64,
+    initial_positions: HashMap<String, (f64, f64)>,
+    game_over: bool,
+    rng_state: u64,
 }
 
 impl Vm {
@@ -192,6 +201,31 @@ impl Vm {
                     self.set_position(name, self.resolve(x)?, self.resolve(y)?, "MOVE")?;
                     pc += 1;
                 }
+                InstructionCode::Velocity { name, x, y } => {
+                    let vx = number(self.resolve(x)?, "VELOCITY x")?; let vy = number(self.resolve(y)?, "VELOCITY y")?;
+                    let e = self.entities.get_mut(name).ok_or_else(|| format!("Unknown entity '{}'", name))?;
+                    e.vx = vx; e.vy = vy; pc += 1;
+                }
+                InstructionCode::Boundary { name, min_x, max_x, min_y, max_y } => {
+                    let b = (number(self.resolve(min_x)?, "BOUNDARY min_x")?, number(self.resolve(max_x)?, "BOUNDARY max_x")?, number(self.resolve(min_y)?, "BOUNDARY min_y")?, number(self.resolve(max_y)?, "BOUNDARY max_y")?);
+                    let e = self.entities.get_mut(name).ok_or_else(|| format!("Unknown entity '{}'", name))?;
+                    e.bounds = Some(b); pc += 1;
+                }
+                InstructionCode::Score(value) => { self.score += number(self.resolve(value)?, "SCORE")?; pc += 1; }
+                InstructionCode::Lives(value) => { self.lives = number(self.resolve(value)?, "LIVES")?; self.initial_lives = self.lives; pc += 1; }
+                InstructionCode::GameOver => { self.game_over = true; pc = program.instructions.len(); }
+                InstructionCode::Restart => { self.restart(); pc += 1; }
+                InstructionCode::Random { destination, max } => {
+                    let max = number(self.resolve(max)?, "RANDOM")?;
+                    if max <= 0.0 { return Err("RANDOM maximum must be greater than 0".into()); }
+                    self.rng_state = self.rng_state.wrapping_mul(6364136223846793005).wrapping_add(1);
+                    let value = ((self.rng_state >> 33) as f64 / u32::MAX as f64 * max).floor();
+                    self.temporaries.insert(*destination, Value::Number(value)); pc += 1;
+                }
+                InstructionCode::Touches { destination, left, right } => {
+                    let hit = self.touches(left, right)?;
+                    self.temporaries.insert(*destination, Value::Boolean(hit)); pc += 1;
+                }
                 InstructionCode::ClearScreen => {
                     if graphics.is_none() {
                         graphics = Some(crate::graphics::Runtime::new()?);
@@ -208,6 +242,7 @@ impl Vm {
                     if graphics.is_none() {
                         graphics = Some(crate::graphics::Runtime::new()?);
                     }
+                    self.tick_physics();
                     graphics.as_mut().unwrap().wait(milliseconds)?;
                     pc += 1;
                 }
@@ -315,14 +350,46 @@ impl Vm {
         Ok(())
     }
 
+    fn create_entity(&mut self, name: &str, kind: EntityKind) -> Result<(), String> {
+        if self.entities.contains_key(name) { return Err(format!("Entity '{}' already exists", name)); }
+        self.entities.insert(name.to_string(), Entity { x: 0.0, y: 0.0, vx: 0.0, vy: 0.0, kind, bounds: None });
+        Ok(())
+    }
+
+    fn restart(&mut self) {
+        for (name, (x, y)) in &self.initial_positions {
+            if let Some(e) = self.entities.get_mut(name) { e.x = *x; e.y = *y; e.vx = 0.0; e.vy = 0.0; }
+        }
+        self.score = 0.0; self.lives = self.initial_lives; self.game_over = false;
+    }
+
+    fn tick_physics(&mut self) {
+        for e in self.entities.values_mut() {
+            e.x += e.vx; e.y += e.vy;
+            if let Some((min_x, max_x, min_y, max_y)) = e.bounds {
+                if e.x < min_x { e.x = min_x; e.vx = e.vx.abs(); }
+                if e.x > max_x { e.x = max_x; e.vx = -e.vx.abs(); }
+                if e.y < min_y { e.y = min_y; e.vy = e.vy.abs(); }
+                if e.y > max_y { e.y = max_y; e.vy = -e.vy.abs(); }
+            }
+        }
+    }
+
+    fn touches(&self, left: &str, right: &str) -> Result<bool, String> {
+        let a = self.entities.get(left).ok_or_else(|| format!("Unknown entity '{}'", left))?;
+        let b = self.entities.get(right).ok_or_else(|| format!("Unknown entity '{}'", right))?;
+        let dx = a.x - b.x; let dy = a.y - b.y;
+        Ok(dx * dx + dy * dy <= 40.0 * 40.0)
+    }
+
     fn resolve(&self, operand: &crate::ir::Operand) -> Result<Value, String> {
         match operand {
             crate::ir::Operand::Constant(value) => Ok(value.clone()),
-            crate::ir::Operand::Variable(name) => self
-                .variables
-                .get(name)
-                .cloned()
-                .ok_or_else(|| format!("Unknown variable '{}'", name)),
+            crate::ir::Operand::Variable(name) => match name.as_str() {
+                "SCORE" => Ok(Value::Number(self.score)),
+                "LIVES" => Ok(Value::Number(self.lives)),
+                _ => self.variables.get(name).cloned().ok_or_else(|| format!("Unknown variable '{}'", name)),
+            },
             crate::ir::Operand::Temporary(id) => self
                 .temporaries
                 .get(id)
