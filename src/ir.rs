@@ -1,4 +1,4 @@
-use crate::ast::BinaryOperator;
+use crate::ast::{BinaryOperator, Event as AstEvent};
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum Value {
@@ -16,6 +16,17 @@ pub enum Operand {
 }
 
 #[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq)]
+pub enum EventKind {
+    Start,
+    Update,
+    KeyPressed(Operand),
+    Touches { left: String, right: String },
+    Clicked,
+    Timer(Operand),
+    Custom(String),
+}
+
 pub enum Instruction {
     Load {
         destination: usize,
@@ -101,6 +112,8 @@ pub enum Instruction {
     Music { path: Operand },
     StopMusic,
     SceneStart { name: String },
+    EventStart { id: usize, kind: EventKind },
+    Emit(Operand),
     Return,
 }
 
