@@ -128,6 +128,14 @@ impl<'a> Parser<'a> {
                 let event = match self.advance() {
                     Token::Start => Event::Start,
                     Token::Update => Event::Update,
+                    Token::User => {
+                        self.consume(&Token::Says, "Expected SAYS after USER")?;
+                        let phrase = self.parse_expression(0)?;
+                        self.expect_colon_and_block("WHEN USER SAYS")?;
+                        let body = self.parse_statements(false)?;
+                        self.consume(&Token::Dedent, "Expected an indented block after WHEN USER SAYS")?;
+                        return Ok(Statement::UserSays { phrase, body });
+                    },
                     Token::Key => {
                         self.consume(&Token::Pressed, "Expected PRESSED after KEY")?;
                         Event::KeyPressed(self.parse_expression(0)?)
