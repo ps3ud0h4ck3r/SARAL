@@ -14,6 +14,7 @@ pub enum Expr {
         operator: BinaryOperator,
         right: Box<Expr>,
     },
+    KeyPressed(Box<Expr>),
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
