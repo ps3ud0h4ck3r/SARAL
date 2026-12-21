@@ -6,7 +6,7 @@ use crate::ast::BinaryOperator;
 use crate::bytecode::{EventKindCode, InstructionCode, Program};
 use crate::ir::Value;
 
-pub fn run(program: &Program) -> Result<(), String> {
+pub fn run(program: &Program) -> Result<(), String> {\n    run_with_options(program, crate::debugger::DebugOptions::default())\n}\n\npub fn run_with_options(program: &Program, options: crate::debugger::DebugOptions) -> Result<(), String> {
     let mut vm = Vm {
         variables: HashMap::new(),
         temporaries: HashMap::new(),
@@ -180,6 +180,13 @@ impl Vm {
                 }
                 std::thread::sleep(Duration::from_millis(16));
                 continue;
+            }
+
+            if options.trace {
+                crate::debugger::trace(pc, &program.instructions[pc], &self.variables);
+            }
+            if options.breakpoint == Some(pc) {
+                crate::debugger::breakpoint(pc, &program.instructions[pc]);
             }
 
             match &program.instructions[pc] {
