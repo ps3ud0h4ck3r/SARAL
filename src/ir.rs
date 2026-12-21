@@ -65,7 +65,7 @@ impl std::fmt::Display for Operand {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             Operand::Constant(value) => write!(f, "{}", value),
-            Operand::Variable(name) => write!(f, "$" .to_string() + name),
+            Operand::Variable(name) => write!(f, "\${}", name),
             Operand::Temporary(id) => write!(f, "%{}", id),
         }
     }
