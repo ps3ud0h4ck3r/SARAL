@@ -1,3 +1,4 @@
+
 use crate::ast::{BinaryOperator, Expr, Program, Statement};
 use crate::lexer::Token;
 
@@ -27,31 +28,22 @@ impl<'a> Parser<'a> {
         match self.advance() {
             Token::Show => Ok(Statement::Show(self.parse_expression(0)?)),
             Token::Set => {
-                let name = match self.advance() {
-                    Token::Identifier(name) => name.clone(),
-                    _ => return Err("Expected a variable name after SET".into()),
-                };
+                let name = match self.advance() { Token::Identifier(name) => name.clone(), _ => return Err("Expected a variable name after SET".into()) };
                 self.consume(&Token::Equal, "Expected '=' after variable name")?;
                 Ok(Statement::Set { name, value: self.parse_expression(0)? })
             }
             Token::Ask => Ok(Statement::Ask(self.parse_expression(0)?)),
             Token::Calculate => Ok(Statement::Calculate(self.parse_expression(0)?)),
             Token::Call => {
-                let name = match self.advance() {
-                    Token::Identifier(name) => name.clone(),
-                    _ => return Err("Expected a function name after CALL".into()),
-                };
-                self.consume(&Token::Colon, "Expected ':' after function name")?;
-                Err("CALL syntax is CALL name: arguments are not implemented".into())
+                let name = match self.advance() { Token::Identifier(name) => name.clone(), _ => return Err("Expected a function name after CALL".into()) };
+                Ok(Statement::Call { name, arguments: Vec::new() })
             }
             Token::Function => {
-                let name = match self.advance() {
-                    Token::Identifier(name) => name.clone(),
-                    _ => return Err("Expected a function name after FUNCTION".into()),
-                };
-                self.consume(&Token::Colon, "Expected ':' after function name")?;
-                let _ = name;
-                Err("FUNCTION parameters are not implemented".into())
+                let name = match self.advance() { Token::Identifier(name) => name.clone(), _ => return Err("Expected a function name after FUNCTION".into()) };
+                self.expect_colon_and_block("FUNCTION")?;
+                let body = self.parse_statements(false)?;
+                self.consume(&Token::Dedent, "Expected an indented block after FUNCTION")?;
+                Ok(Statement::Function { name, parameters: Vec::new(), body })
             }
             Token::Repeat => {
                 let count = self.parse_expression(0)?;
@@ -112,29 +104,14 @@ impl<'a> Parser<'a> {
     }
 
     fn skip_newlines(&mut self) { while self.check(&Token::Newline) { self.current += 1; } }
-
     fn consume(&mut self, expected: &Token, message: &str) -> Result<(), String> {
-        if std::mem::discriminant(self.peek()) == std::mem::discriminant(expected) {
-            self.current += 1; Ok(())
-        } else { Err(message.into()) }
+        if std::mem::discriminant(self.peek()) == std::mem::discriminant(expected) { self.current += 1; Ok(()) } else { Err(message.into()) }
     }
-
     fn match_token(&mut self, expected: &Token) -> bool {
-        if std::mem::discriminant(self.peek()) == std::mem::discriminant(expected) {
-            self.current += 1; true
-        } else { false }
+        if std::mem::discriminant(self.peek()) == std::mem::discriminant(expected) { self.current += 1; true } else { false }
     }
-
-    fn check(&self, expected: &Token) -> bool {
-        std::mem::discriminant(self.peek()) == std::mem::discriminant(expected)
-    }
-
-    fn advance(&mut self) -> &Token {
-        let token = &self.tokens[self.current];
-        if !matches!(token, Token::Eof) { self.current += 1; }
-        token
-    }
-
+    fn check(&self, expected: &Token) -> bool { std::mem::discriminant(self.peek()) == std::mem::discriminant(expected) }
+    fn advance(&mut self) -> &Token { let token = &self.tokens[self.current]; if !matches!(token, Token::Eof) { self.current += 1; } token }
     fn peek(&self) -> &Token { &self.tokens[self.current] }
     fn is_at_end(&self) -> bool { matches!(self.peek(), Token::Eof) }
 }
