@@ -80,14 +80,14 @@ fn lowers_expression_into_binary_instruction() {
     assert!(ir.instructions.iter().any(|i| matches!(
         i,
         ir::Instruction::Binary {
-            operator: ir::BinaryOperator::Multiply,
+            operator: crate::ast::BinaryOperator::Multiply,
             ..
         }
     )));
     assert!(ir.instructions.iter().any(|i| matches!(
         i,
         ir::Instruction::Binary {
-            operator: ir::BinaryOperator::Add,
+            operator: crate::ast::BinaryOperator::Add,
             ..
         }
     )));
