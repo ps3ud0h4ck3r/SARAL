@@ -1,0 +1,124 @@
+use crate::ast::{Expr, Program as AstProgram, Statement};
+use crate::ir::{Instruction, Operand, Program, Value};
+
+pub fn lower(program: &AstProgram) -> Program {
+    let mut lowerer = Lowerer { instructions: Vec::new(), next_temp: 0, next_label: 0 };
+    for statement in &program.statements {
+        lowerer.lower_statement(statement);
+    }
+    Program { instructions: lowerer.instructions }
+}
+
+struct Lowerer {
+    instructions: Vec<Instruction>,
+    next_temp: usize,
+    next_label: usize,
+}
+
+impl Lowerer {
+    fn temp(&mut self) -> usize {
+        let id = self.next_temp;
+        self.next_temp += 1;
+        id
+    }
+
+    fn label(&mut self) -> usize {
+        let id = self.next_label;
+        self.next_label += 1;
+        id
+    }
+
+    fn lower_statement(&mut self, statement: &Statement) {
+        match statement {
+            Statement::Show(expr) | Statement::Calculate(expr) => {
+                let value = self.lower_expr(expr);
+                self.instructions.push(Instruction::Print(value));
+            }
+            Statement::Set { name, value } => {
+                let value = self.lower_expr(value);
+                self.instructions.push(Instruction::Store { name: name.clone(), value });
+            }
+            Statement::Ask(prompt) => {
+                let prompt = self.lower_expr(prompt);
+                self.instructions.push(Instruction::Input { prompt, target: "ANSWER".into() });
+            }
+            Statement::Repeat { count, body } => {
+                let counter = self.temp();
+                let start = self.label();
+                let end = self.label();
+
+                let count = self.lower_expr(count);
+                self.instructions.push(Instruction::Load { destination: counter, value: count });
+                self.instructions.push(Instruction::Label(start));
+
+                let condition = self.temp();
+                self.instructions.push(Instruction::Binary {
+                    destination: condition,
+                    left: Operand::Temporary(counter),
+                    operator: crate::ast::BinaryOperator::Greater,
+                    right: Operand::Constant(Value::Number(0.0)),
+                });
+                self.instructions.push(Instruction::JumpIfFalse {
+                    condition: Operand::Temporary(condition),
+                    target: end,
+                });
+
+                for statement in body {
+                    self.lower_statement(statement);
+                }
+
+                let next = self.temp();
+                self.instructions.push(Instruction::Binary {
+                    destination: next,
+                    left: Operand::Temporary(counter),
+                    operator: crate::ast::BinaryOperator::Subtract,
+                    right: Operand::Constant(Value::Number(1.0)),
+                });
+                self.instructions.push(Instruction::Load {
+                    destination: counter,
+                    value: Operand::Temporary(next),
+                });
+                self.instructions.push(Instruction::Jump { target: start });
+                self.instructions.push(Instruction::Label(end));
+            }
+            Statement::If { condition, then_branch, else_branch } => {
+                let condition = self.lower_expr(condition);
+                let else_label = self.label();
+                let end_label = self.label();
+
+                self.instructions.push(Instruction::JumpIfFalse { condition, target: else_label });
+
+                for statement in then_branch {
+                    self.lower_statement(statement);
+                }
+
+                self.instructions.push(Instruction::Jump { target: end_label });
+                self.instructions.push(Instruction::Label(else_label));
+
+                for statement in else_branch {
+                    self.lower_statement(statement);
+                }
+
+                self.instructions.push(Instruction::Label(end_label));
+            }
+        }
+    }
+
+    fn lower_expr(&mut self, expr: &Expr) -> Operand {
+        match expr {
+            Expr::String(value) => Operand::Constant(Value::String(value.clone())),
+            Expr::Number(value) => Operand::Constant(Value::Number(*value)),
+            Expr::Boolean(value) => Operand::Constant(Value::Boolean(*value)),
+            Expr::Identifier(name) => Operand::Variable(name.clone()),
+            Expr::Binary { left, operator, right } => {
+                let left = self.lower_expr(left);
+                let right = self.lower_expr(right);
+                let destination = self.temp();
+                self.instructions.push(Instruction::Binary {
+                    destination, left, operator: *operator, right,
+                });
+                Operand::Temporary(destination)
+            }
+        }
+    }
+}
