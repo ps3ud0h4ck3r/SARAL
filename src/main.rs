@@ -1,5 +1,6 @@
 mod ast;
 mod bytecode;
+mod diagnostics;
 mod ir;
 mod lexer;
 mod lower;
@@ -26,6 +27,11 @@ fn main() {
             process::exit(1);
         }
     };
+
+    if let Err(error) = diagnostics::validate(&source) {
+        eprintln!("{}", error);
+        process::exit(1);
+    }
 
     let tokens = lexer::lex(&source);
     let program = match parser::parse(&tokens) {
