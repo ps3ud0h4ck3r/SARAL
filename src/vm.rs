@@ -232,6 +232,26 @@ impl Vm {
                     let hit = self.touches(left, right)?;
                     self.temporaries.insert(*destination, Value::Boolean(hit)); pc += 1;
                 }
+                InstructionCode::Sprite { name, path } => {
+                    let path = match self.resolve(path)? { Value::String(v) => v, _ => return Err("SPRITE path must be a string".into()) };
+                    if graphics.is_none() { graphics = Some(crate::graphics::Runtime::new()?); }
+                    graphics.as_mut().unwrap().load_sprite(name, &path)?; pc += 1;
+                }
+                InstructionCode::Background { path } => {
+                    let path = match self.resolve(path)? { Value::String(v) => v, _ => return Err("BACKGROUND path must be a string".into()) };
+                    if graphics.is_none() { graphics = Some(crate::graphics::Runtime::new()?); }
+                    graphics.as_mut().unwrap().set_background(&path)?; pc += 1;
+                }
+                InstructionCode::Sound { path } => {
+                    let path = match self.resolve(path)? { Value::String(v) => v, _ => return Err("SOUND path must be a string".into()) };
+                    let _ = path; pc += 1;
+                }
+                InstructionCode::Music { path } => {
+                    let path = match self.resolve(path)? { Value::String(v) => v, _ => return Err("MUSIC path must be a string".into()) };
+                    let _ = path; pc += 1;
+                }
+                InstructionCode::StopMusic => { pc += 1; }
+                InstructionCode::SceneStart { name } => { let _ = name; pc += 1; }
                 InstructionCode::ClearScreen => {
                     if graphics.is_none() {
                         graphics = Some(crate::graphics::Runtime::new()?);
