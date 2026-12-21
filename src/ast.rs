@@ -35,6 +35,17 @@ pub enum BinaryOperator {
 }
 
 #[derive(Debug, Clone, PartialEq)]
+pub enum Event {
+    Start,
+    Update,
+    KeyPressed(Expr),
+    Touches { left: String, right: String },
+    Clicked,
+    Timer(Expr),
+    Custom(String),
+}
+
+#[derive(Debug, Clone, PartialEq)]
 pub enum Statement {
     Show(Expr),
     Set {
