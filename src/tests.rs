@@ -168,3 +168,37 @@ fn rejects_wrong_function_argument_count() {
     let error = bytecode::compile(&ir).expect_err("argument mismatch should fail");
     assert!(error.contains("expects 1 argument(s), got 0"));
 }
+
+#[test]
+fn parses_list_and_for_loop() {
+    let source = "SET students = [\"Riya\", \"Aman\"]\nFOR student IN students:\n    SHOW student\n";
+    let program = parser::parse(&lexer::lex(source)).expect("list and FOR should parse");
+    assert!(matches!(
+        program.statements[0],
+        crate::ast::Statement::Set { .. }
+    ));
+    assert!(matches!(
+        program.statements[1],
+        crate::ast::Statement::For { .. }
+    ));
+}
+
+#[test]
+fn lowers_list_operations() {
+    let source = "SET students = [\"Riya\", \"Aman\"]\nSHOW students[0]\n";
+    let ast = parser::parse(&lexer::lex(source)).expect("list should parse");
+    let ir = lower::lower(&ast);
+    assert!(ir.instructions.iter().any(|i| matches!(i, ir::Instruction::MakeList { .. })));
+    assert!(ir.instructions.iter().any(|i| matches!(i, ir::Instruction::Index { .. })));
+}
+
+#[test]
+fn compiles_list_operations_to_bytecode() {
+    let source = "SET students = [\"Riya\", \"Aman\"]\nFOR student IN students:\n    SHOW student\n";
+    let ast = parser::parse(&lexer::lex(source)).expect("list loop should parse");
+    let ir = lower::lower(&ast);
+    let bytecode = bytecode::compile(&ir).expect("list loop should compile");
+    assert!(bytecode.instructions.iter().any(|i| matches!(i, bytecode::InstructionCode::MakeList { .. })));
+    assert!(bytecode.instructions.iter().any(|i| matches!(i, bytecode::InstructionCode::Index { .. })));
+    assert!(bytecode.instructions.iter().any(|i| matches!(i, bytecode::InstructionCode::Length { .. })));
+}
