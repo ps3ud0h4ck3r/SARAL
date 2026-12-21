@@ -10,8 +10,23 @@ pub fn run(program: &Program) -> Result<(), String> {
         variables: HashMap::new(),
         temporaries: HashMap::new(),
         call_stack: Vec::new(),
+        entities: HashMap::new(),
+        game_name: None,
     };
     vm.execute(program)
+}
+
+#[derive(Debug, Clone, Copy)]
+struct Entity {
+    x: f64,
+    y: f64,
+    kind: EntityKind,
+}
+
+#[derive(Debug, Clone, Copy)]
+enum EntityKind {
+    Player,
+    Object,
 }
 
 struct CallFrame {
@@ -23,6 +38,8 @@ struct Vm {
     variables: HashMap<String, Value>,
     temporaries: HashMap<usize, Value>,
     call_stack: Vec<CallFrame>,
+    entities: HashMap<String, Entity>,
+    game_name: Option<String>,
 }
 
 impl Vm {
@@ -151,6 +168,30 @@ impl Vm {
                     });
                     pc = *target;
                 }
+                InstructionCode::GameStart { name } => {
+                    let name = match self.resolve(name)? {
+                        Value::String(value) => value,
+                        _ => return Err("GAME name must be a string".into()),
+                    };
+                    self.game_name = Some(name);
+                    pc += 1;
+                }
+                InstructionCode::CreatePlayer { name } => {
+                    self.create_entity(name, EntityKind::Player)?;
+                    pc += 1;
+                }
+                InstructionCode::CreateObject { name } => {
+                    self.create_entity(name, EntityKind::Object)?;
+                    pc += 1;
+                }
+                InstructionCode::Position { name, x, y } => {
+                    self.set_position(name, self.resolve(x)?, self.resolve(y)?, "POSITION")?;
+                    pc += 1;
+                }
+                InstructionCode::Move { name, x, y } => {
+                    self.set_position(name, self.resolve(x)?, self.resolve(y)?, "MOVE")?;
+                    pc += 1;
+                }
                 InstructionCode::ClearScreen => {
                     if graphics.is_none() {
                         graphics = Some(crate::graphics::Runtime::new()?);
@@ -256,6 +297,24 @@ impl Vm {
         Ok(())
     }
 
+    fn create_entity(&mut self, name: &str, kind: EntityKind) -> Result<(), String> {
+        if self.entities.contains_key(name) {
+            return Err(format!("Entity '{}' already exists", name));
+        }
+        self.entities.insert(name.to_string(), Entity { x: 0.0, y: 0.0, kind });
+        Ok(())
+    }
+
+    fn set_position(&mut self, name: &str, x: Value, y: Value, command: &str) -> Result<(), String> {
+        let x = number(x, &format!("{} x", command))?;
+        let y = number(y, &format!("{} y", command))?;
+        let entity = self.entities.get_mut(name)
+            .ok_or_else(|| format!("Unknown entity '{}'", name))?;
+        entity.x = x;
+        entity.y = y;
+        Ok(())
+    }
+
     fn resolve(&self, operand: &crate::ir::Operand) -> Result<Value, String> {
         match operand {
             crate::ir::Operand::Constant(value) => Ok(value.clone()),
@@ -327,6 +386,13 @@ fn compare_numbers(
     match (left, right) {
         (Value::Number(a), Value::Number(b)) => Ok(Value::Boolean(op(a, b))),
         _ => Err("Comparison requires numbers".into()),
+    }
+}
+
+fn number(value: Value, label: &str) -> Result<f64, String> {
+    match value {
+        Value::Number(value) => Ok(value),
+        _ => Err(format!("{} must be a number", label)),
     }
 }
 
