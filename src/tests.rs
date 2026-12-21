@@ -393,3 +393,44 @@ fn parses_custom_event_identifier() {
     let ast = parser::parse(&lexer::lex(source)).expect("custom event should parse");
     assert!(matches!(ast.statements[0], crate::ast::Statement::When { .. }));
 }
+
+
+#[test]
+fn parses_and_compiles_phase8_quiz() {
+    let source = r#"QUIZ "Science Challenge":
+    QUESTION "Which planet is known as the Red Planet?"
+    OPTIONS:
+        "Earth"
+        "Mars"
+        "Jupiter"
+        "Venus"
+    ANSWER "Mars"
+    POINTS 10
+    TIMER 30000
+    RANDOMIZE
+"#;
+    let ast = parser::parse(&lexer::lex(source)).expect("quiz should parse");
+    let ir = lower::lower(&ast);
+    assert!(ir.instructions.iter().any(|i| matches!(i, ir::Instruction::QuizStart { .. })));
+    assert!(ir.instructions.iter().any(|i| matches!(i, ir::Instruction::QuizQuestion { .. })));
+    assert!(ir.instructions.iter().any(|i| matches!(i, ir::Instruction::QuizOptions { .. })));
+    assert!(ir.instructions.iter().any(|i| matches!(i, ir::Instruction::QuizAnswer { .. })));
+    assert!(ir.instructions.iter().any(|i| matches!(i, ir::Instruction::QuizScore { .. })));
+    assert!(ir.instructions.iter().any(|i| matches!(i, ir::Instruction::QuizTimer { .. })));
+    assert!(ir.instructions.iter().any(|i| matches!(i, ir::Instruction::QuizRandomize)));
+    let bytecode = bytecode::compile(&ir).expect("quiz should compile");
+    assert!(bytecode.instructions.iter().any(|i| matches!(i, bytecode::InstructionCode::QuizOptions { .. })));
+}
+
+#[test]
+fn parses_and_compiles_phase8_flashcard_and_lesson() {
+    let source = r#"LESSON "Fractions":
+    SHOW "A fraction represents a part of a whole."
+FLASHCARD "What is 1/2?" "One half."
+"#;
+    let ast = parser::parse(&lexer::lex(source)).expect("lesson and flashcard should parse");
+    let ir = lower::lower(&ast);
+    assert!(ir.instructions.iter().any(|i| matches!(i, ir::Instruction::LessonStart { .. })));
+    assert!(ir.instructions.iter().any(|i| matches!(i, ir::Instruction::Flashcard { .. })));
+    bytecode::compile(&ir).expect("lesson and flashcard should compile");
+}
