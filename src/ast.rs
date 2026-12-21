@@ -63,6 +63,13 @@ pub enum Statement {
         collection: Expr,
         body: Vec<Statement>,
     },
+    DrawCircle {
+        radius: Expr,
+    },
+    DrawRectangle {
+        width: Expr,
+        height: Expr,
+    },
 }
 
 #[derive(Debug, Clone, PartialEq)]
