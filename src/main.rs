@@ -1,9 +1,11 @@
 mod ast;
+mod bytecode;
 mod interpreter;
 mod ir;
 mod ir_runtime;
 mod lexer;
 mod lower;
+mod vm;
 mod parser;
 
 #[cfg(test)]
@@ -39,7 +41,14 @@ fn main() {
     match args[1].as_str() {
         "run" => {
             let ir = lower::lower(&program);
-            if let Err(error) = ir_runtime::run(&ir) {
+            let bytecode = match bytecode::compile(&ir) {
+                Ok(bytecode) => bytecode,
+                Err(error) => {
+                    eprintln!("Bytecode error: {}", error);
+                    process::exit(1);
+                }
+            };
+            if let Err(error) = vm::run(&bytecode) {
                 eprintln!("Runtime error: {}", error);
                 process::exit(1);
             }
@@ -47,6 +56,19 @@ fn main() {
         "ir" => {
             let ir = lower::lower(&program);
             for (index, instruction) in ir.instructions.iter().enumerate() {
+                println!("{:04}  {}", index, instruction);
+            }
+        }
+        "bytecode" => {
+            let ir = lower::lower(&program);
+            let bytecode = match bytecode::compile(&ir) {
+                Ok(bytecode) => bytecode,
+                Err(error) => {
+                    eprintln!("Bytecode error: {}", error);
+                    process::exit(1);
+                }
+            };
+            for (index, instruction) in bytecode.instructions.iter().enumerate() {
                 println!("{:04}  {}", index, instruction);
             }
         }
@@ -61,5 +83,6 @@ fn print_usage() {
     eprintln!("SARAL 0.2.0");
     eprintln!("Usage:");
     eprintln!("  saral run <file.srl>    Run a SARAL program");
-    eprintln!("  saral ir <file.srl>     Show SARAL IR");
+    eprintln!("  saral ir <file.srl>     Show SARAL IR
+  saral bytecode <file.srl> Show compiled bytecode");
 }
