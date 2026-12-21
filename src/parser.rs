@@ -383,8 +383,8 @@ impl<'a> Parser<'a> {
         loop {
             if self.match_token(&Token::Touches) {
                 let right = match self.advance() { Token::Identifier(name) => name.clone(), _ => return Err("Expected an entity name after TOUCHES".into()) };
-                let left = match left { Expr::Identifier(name) => name, _ => return Err("TOUCHES requires an entity name on the left".into()) };
-                left = Expr::Touches { left, right };
+                let left_name = match &left { Expr::Identifier(name) => name.clone(), _ => return Err("TOUCHES requires an entity name on the left".into()) };
+                left = Expr::Touches { left: left_name, right };
                 continue;
             }
             if self.match_token(&Token::LeftBracket) {
