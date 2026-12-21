@@ -18,6 +18,7 @@ pub enum Token {
     Draw,
     Circle,
     Rectangle,
+    At,
     Identifier(String),
     Number(f64),
     String(String),
@@ -225,6 +226,7 @@ fn lex_line(line: &str, tokens: &mut Vec<Token>) {
                     "DRAW" => Token::Draw,
                     "CIRCLE" => Token::Circle,
                     "RECTANGLE" => Token::Rectangle,
+                    "AT" => Token::At,
                     _ => Token::Identifier(word),
                 });
             }
