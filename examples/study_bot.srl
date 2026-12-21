@@ -1,0 +1,13 @@
+BOT "Study Buddy":
+    WHEN USER SAYS "hello":
+        REPLY "Hello! I am your Study Buddy."
+
+    WHEN USER SAYS "math":
+        REPLY "Tell me the calculation you want to practice."
+
+    WHEN USER SAYS "remember":
+        REMEMBER student = ANSWER
+        REPLY "I will remember that."
+
+    WHEN USER SAYS "bye":
+        REPLY "Keep learning!"
