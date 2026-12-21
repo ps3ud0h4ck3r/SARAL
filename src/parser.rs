@@ -57,7 +57,7 @@ impl<'a> Parser<'a> {
                     let x = self.parse_expression(0)?;
                     let y = self.parse_expression(0)?;
                     Ok(Statement::DrawCircle { radius, x, y })
-                },
+                }
                 Token::Rectangle => {
                     let width = self.parse_expression(0)?;
                     let height = self.parse_expression(0)?;
