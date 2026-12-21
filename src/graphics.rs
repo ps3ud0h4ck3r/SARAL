@@ -1,4 +1,4 @@
-use minifb::{Key, Window, WindowOptions};
+use minifb::{Key, KeyRepeat, MouseButton, Window, WindowOptions};
 use std::thread;
 use std::time::Duration;
 use std::collections::HashMap;
@@ -26,6 +26,8 @@ pub struct Runtime {
     buffer: Vec<u32>,
     sprites: HashMap<String, SpriteAsset>,
     background: Option<SpriteAsset>,
+    last_left_mouse: bool,
+    last_click: bool,
 }
 
 #[derive(Clone)]
@@ -44,6 +46,8 @@ impl Runtime {
             buffer: vec![0u32; WIDTH * HEIGHT],
             sprites: HashMap::new(),
             background: None,
+            last_left_mouse: false,
+            last_click: false,
         })
     }
 
@@ -101,6 +105,34 @@ impl Runtime {
             _ => return Err(format!("Unknown key '{}'", name)),
         };
         Ok(self.window.is_key_down(key))
+    }
+
+    pub fn key_just_pressed(&self, name: &str) -> Result<bool, String> {
+        let key = match name.to_uppercase().as_str() {
+            "LEFT" => Key::Left, "RIGHT" => Key::Right, "UP" => Key::Up, "DOWN" => Key::Down,
+            "SPACE" => Key::Space, "ENTER" => Key::Enter, "ESC" | "ESCAPE" => Key::Escape,
+            "A" => Key::A, "B" => Key::B, "C" => Key::C, "D" => Key::D, "W" => Key::W,
+            "S" => Key::S, "E" => Key::E, "Q" => Key::Q,
+            _ => return Err(format!("Unknown key '{}'", name)),
+        };
+        Ok(self.window.is_key_pressed(key, KeyRepeat::No))
+    }
+
+    pub fn mouse_clicked(&self) -> bool {
+        self.last_click
+    }
+
+    pub fn poll(&mut self) -> Result<(), String> {
+        if !self.window.is_open() || self.window.is_key_down(Key::Escape) {
+            return Err("Graphics window was closed".into());
+        }
+        self.window
+            .update_with_buffer(&self.buffer, WIDTH, HEIGHT)
+            .map_err(|e| format!("Could not update graphics window: {}", e))?;
+        let current = self.window.get_mouse_down(MouseButton::Left);
+        self.last_click = current && !self.last_left_mouse;
+        self.last_left_mouse = current;
+        Ok(())
     }
 
     pub fn present(&mut self) -> Result<(), String> {
