@@ -90,6 +90,68 @@ impl Lowerer {
                     target: "ANSWER".into(),
                 });
             }
+            Statement::For {
+                variable,
+                collection,
+                body,
+            } => {
+                let collection = self.lower_expr(collection);
+                let counter = self.temp();
+                let length = self.temp();
+                let start = self.label();
+                let end = self.label();
+
+                self.instructions.push(Instruction::Load {
+                    destination: counter,
+                    value: Operand::Constant(Value::Number(0.0)),
+                });
+                self.instructions.push(Instruction::Length {
+                    destination: length,
+                    collection: collection.clone(),
+                });
+                self.instructions.push(Instruction::Label(start));
+
+                let condition = self.temp();
+                self.instructions.push(Instruction::Binary {
+                    destination: condition,
+                    left: Operand::Temporary(counter),
+                    operator: crate::ast::BinaryOperator::Less,
+                    right: Operand::Temporary(length),
+                });
+                self.instructions.push(Instruction::JumpIfFalse {
+                    condition: Operand::Temporary(condition),
+                    target: end,
+                });
+
+                let item = self.temp();
+                self.instructions.push(Instruction::Index {
+                    destination: item,
+                    collection: collection.clone(),
+                    index: Operand::Temporary(counter),
+                });
+                self.instructions.push(Instruction::Store {
+                    name: variable.clone(),
+                    value: Operand::Temporary(item),
+                });
+
+                for statement in body {
+                    self.lower_statement(statement);
+                }
+
+                let next = self.temp();
+                self.instructions.push(Instruction::Binary {
+                    destination: next,
+                    left: Operand::Temporary(counter),
+                    operator: crate::ast::BinaryOperator::Add,
+                    right: Operand::Constant(Value::Number(1.0)),
+                });
+                self.instructions.push(Instruction::Load {
+                    destination: counter,
+                    value: Operand::Temporary(next),
+                });
+                self.instructions.push(Instruction::Jump { target: start });
+                self.instructions.push(Instruction::Label(end));
+            }
             Statement::Repeat { count, body } => {
                 let counter = self.temp();
                 let start = self.label();
@@ -177,6 +239,23 @@ impl Lowerer {
             Expr::Number(value) => Operand::Constant(Value::Number(*value)),
             Expr::Boolean(value) => Operand::Constant(Value::Boolean(*value)),
             Expr::Identifier(name) => Operand::Variable(name.clone()),
+            Expr::List(items) => {
+                let items = items.iter().map(|item| self.lower_expr(item)).collect();
+                let destination = self.temp();
+                self.instructions.push(Instruction::MakeList { destination, items });
+                Operand::Temporary(destination)
+            }
+            Expr::Index { collection, index } => {
+                let collection = self.lower_expr(collection);
+                let index = self.lower_expr(index);
+                let destination = self.temp();
+                self.instructions.push(Instruction::Index {
+                    destination,
+                    collection,
+                    index,
+                });
+                Operand::Temporary(destination)
+            }
             Expr::Binary {
                 left,
                 operator,
