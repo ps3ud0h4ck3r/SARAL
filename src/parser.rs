@@ -24,7 +24,9 @@ impl<'a> Parser<'a> {
             if self.check(&Token::Dedent) || (stop_at_else && self.check(&Token::Else)) {
                 break;
             }
-            if self.is_at_end() { break; }
+            if self.is_at_end() {
+                break;
+            }
             statements.push(self.parse_statement()?);
             self.skip_newlines();
         }
@@ -40,7 +42,10 @@ impl<'a> Parser<'a> {
                     _ => return Err("Expected a variable name after SET".into()),
                 };
                 self.consume(&Token::Equal, "Expected '=' after variable name")?;
-                Ok(Statement::Set { name, value: self.parse_expression(0)? })
+                Ok(Statement::Set {
+                    name,
+                    value: self.parse_expression(0)?,
+                })
             }
             Token::Ask => Ok(Statement::Ask(self.parse_expression(0)?)),
             Token::Calculate => Ok(Statement::Calculate(self.parse_expression(0)?)),
@@ -65,7 +70,11 @@ impl<'a> Parser<'a> {
                     self.consume(&Token::Dedent, "Expected an indented block after ELSE")?;
                 }
 
-                Ok(Statement::If { condition, then_branch, else_branch })
+                Ok(Statement::If {
+                    condition,
+                    then_branch,
+                    else_branch,
+                })
             }
             token => Err(format!("Unexpected token: {:?}", token)),
         }
@@ -74,7 +83,10 @@ impl<'a> Parser<'a> {
     fn expect_colon_and_block(&mut self, keyword: &str) -> Result<(), String> {
         self.consume(&Token::Colon, &format!("Expected ':' after {}", keyword))?;
         self.skip_newlines();
-        self.consume(&Token::Indent, &format!("Expected an indented block after {}", keyword))
+        self.consume(
+            &Token::Indent,
+            &format!("Expected an indented block after {}", keyword),
+        )
     }
 
     fn parse_expression(&mut self, min_precedence: u8) -> Result<Expr, String> {
@@ -104,10 +116,16 @@ impl<'a> Parser<'a> {
                 _ => break,
             };
 
-            if precedence < min_precedence { break; }
+            if precedence < min_precedence {
+                break;
+            }
             self.advance();
             let right = self.parse_expression(precedence + 1)?;
-            left = Expr::Binary { left: Box::new(left), operator, right: Box::new(right) };
+            left = Expr::Binary {
+                left: Box::new(left),
+                operator,
+                right: Box::new(right),
+            };
         }
         Ok(left)
     }
@@ -142,10 +160,17 @@ impl<'a> Parser<'a> {
 
     fn advance(&mut self) -> &Token {
         let token = &self.tokens[self.current];
-        if !matches!(token, Token::Eof) { self.current += 1; }
+        if !matches!(token, Token::Eof) {
+            self.current += 1;
+        }
         token
     }
 
-    fn peek(&self) -> &Token { &self.tokens[self.current] }
-    fn is_at_end(&self) -> bool { matches!(self.peek(), Token::Eof) }
+    fn peek(&self) -> &Token {
+        &self.tokens[self.current]
+    }
+
+    fn is_at_end(&self) -> bool {
+        matches!(self.peek(), Token::Eof)
+    }
 }
