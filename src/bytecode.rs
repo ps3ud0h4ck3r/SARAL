@@ -1,5 +1,5 @@
 use crate::ast::BinaryOperator;
-use crate::ir::{Instruction, Operand, Program as IrProgram, Value};
+use crate::ir::{Instruction, Operand, Program as IrProgram};
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum InstructionCode {
@@ -123,13 +123,3 @@ impl std::fmt::Display for InstructionCode {
     }
 }
 
-impl std::fmt::Display for Value {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Value::String(v) => write!(f, "{}", v),
-            Value::Number(v) if v.fract() == 0.0 => write!(f, "{:.0}", v),
-            Value::Number(v) => write!(f, "{}", v),
-            Value::Boolean(v) => write!(f, "{}", v),
-        }
-    }
-}
