@@ -5,8 +5,8 @@ mod ir;
 mod ir_runtime;
 mod lexer;
 mod lower;
-mod vm;
 mod parser;
+mod vm;
 
 #[cfg(test)]
 mod tests;
