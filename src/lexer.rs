@@ -5,6 +5,7 @@ pub enum Token {
     Ask,
     Answer,
     Calculate,
+    Solve,
     Repeat,
     Times,
     If,
@@ -70,6 +71,7 @@ pub enum Token {
     Star,
     Slash,
     Percent,
+    Caret,
     Equal,
     EqualEqual,
     NotEqual,
@@ -194,6 +196,10 @@ fn lex_line(line: &str, tokens: &mut Vec<Token>) {
                 tokens.push(Token::Percent);
                 i += 1;
             }
+            '^' => {
+                tokens.push(Token::Caret);
+                i += 1;
+            }
             '=' => {
                 if chars.get(i + 1) == Some(&'=') {
                     tokens.push(Token::EqualEqual);
@@ -256,6 +262,7 @@ fn lex_line(line: &str, tokens: &mut Vec<Token>) {
                     "ASK" => Token::Ask,
                     "ANSWER" => Token::Answer,
                     "CALCULATE" => Token::Calculate,
+                    "SOLVE" => Token::Solve,
                     "REPEAT" => Token::Repeat,
                     "TIMES" => Token::Times,
                     "IF" => Token::If,
