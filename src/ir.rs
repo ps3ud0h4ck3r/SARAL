@@ -65,6 +65,8 @@ pub enum Instruction {
         name: String,
         arguments: Vec<Operand>,
     },
+    ClearScreen,
+    Wait(Operand),
     DrawCircle {
         radius: Operand,
         x: Operand,
@@ -177,6 +179,8 @@ impl std::fmt::Display for Instruction {
                         .join(", ")
                 )
             }
+            Instruction::ClearScreen => write!(f, "CLEAR SCREEN"),
+            Instruction::Wait(value) => write!(f, "WAIT {}", value),
             Instruction::DrawCircle { radius, x, y } => {
                 write!(f, "DRAW CIRCLE {} AT {} {}", radius, x, y)
             }
