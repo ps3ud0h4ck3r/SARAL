@@ -358,3 +358,18 @@ fn parses_random_expression() {
     let ir = lower::lower(&ast);
     assert!(ir.instructions.iter().any(|i| matches!(i, ir::Instruction::Random { .. })));
 }
+
+
+#[test]
+fn parses_and_compiles_phase6_assets() {
+    let source = "SPRITE hero \"assets/hero.png\"\nBACKGROUND \"assets/bg.png\"\nSOUND \"assets/hit.wav\"\nMUSIC \"assets/theme.ogg\"\nSTOP MUSIC\nSCENE Main:\n    SHOW \"ready\"\n";
+    let ast = parser::parse(&lexer::lex(source)).expect("assets should parse");
+    let ir = lower::lower(&ast);
+    assert!(ir.instructions.iter().any(|i| matches!(i, ir::Instruction::Sprite { .. })));
+    assert!(ir.instructions.iter().any(|i| matches!(i, ir::Instruction::Background { .. })));
+    assert!(ir.instructions.iter().any(|i| matches!(i, ir::Instruction::Sound { .. })));
+    assert!(ir.instructions.iter().any(|i| matches!(i, ir::Instruction::Music { .. })));
+    assert!(ir.instructions.iter().any(|i| matches!(i, ir::Instruction::StopMusic)));
+    assert!(ir.instructions.iter().any(|i| matches!(i, ir::Instruction::SceneStart { .. })));
+    bytecode::compile(&ir).expect("assets should compile");
+}
