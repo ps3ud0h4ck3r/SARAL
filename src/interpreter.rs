@@ -129,11 +129,7 @@ fn values_equal(left: &Value, right: &Value) -> bool {
     }
 }
 
-fn numbers(
-    left: Value,
-    right: Value,
-    op: impl FnOnce(f64, f64) -> f64,
-) -> Result<Value, String> {
+fn numbers(left: Value, right: Value, op: impl FnOnce(f64, f64) -> f64) -> Result<Value, String> {
     match (left, right) {
         (Value::Number(a), Value::Number(b)) => Ok(Value::Number(op(a, b))),
         _ => Err("This operator requires numbers".into()),
