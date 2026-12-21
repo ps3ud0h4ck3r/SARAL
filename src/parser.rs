@@ -82,6 +82,12 @@ impl<'a> Parser<'a> {
                 )),
             },
             Token::Game => {
+                if let Token::Identifier(name) = self.peek() {
+                    if name.to_uppercase() == "OVER" {
+                        self.current += 1;
+                        return Ok(Statement::GameOver);
+                    }
+                }
                 let name = self.parse_expression(0)?;
                 self.expect_colon_and_block("GAME")?;
                 let body = self.parse_statements(false)?;
