@@ -36,7 +36,6 @@ pub enum Token {
     Eof,
 }
 
-
 pub fn lex(source: &str) -> Vec<Token> {
     let mut tokens = Vec::new();
     let lines: Vec<&str> = source.lines().collect();
