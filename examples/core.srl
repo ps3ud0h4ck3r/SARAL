@@ -77,3 +77,39 @@ GAME "Catch Star":
         DRAW CIRCLE 30 AT 200 450
         DRAW CIRCLE 20 AT 500 200
         WAIT 16
+
+
+# Complete game engine example
+GAME "Catch Star":
+    PLAYER hero
+    OBJECT star
+
+    POSITION hero AT 100 500
+    POSITION star AT 650 300
+    VELOCITY star -2 0
+    BOUNDARY star 50 750 50 550
+    LIVES 3
+
+    REPEAT 600 TIMES:
+        CLEAR SCREEN
+
+        IF KEY PRESSED "RIGHT":
+            MOVE hero TO 650 500
+
+        IF KEY PRESSED "LEFT":
+            MOVE hero TO 100 500
+
+        IF hero TOUCHES star:
+            SCORE 10
+            MOVE star TO RANDOM 750 RANDOM 550
+
+        IF LIVES <= 0:
+            GAME OVER
+
+        SHOW SCORE
+        SHOW LIVES
+        WAIT 16
+
+# Mechanics supported by the game runtime:
+# SCORE, LIVES, GAME OVER, RESTART
+# VELOCITY, BOUNDARY, RANDOM, TOUCHES
