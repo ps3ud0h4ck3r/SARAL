@@ -495,7 +495,7 @@ CALCULATE AREA_CIRCLE(5)
 #[test]
 fn parses_and_compiles_phase10_solve_and_graph() {
     let source = r#"SOLVE 2 * x + 5 = 17
-GRAPH [0, 1, 2, 3] [0, 1, 4, 9]
+GRAPH [0, 1, 2, 3] TO [0, 1, 4, 9]
 "#;
     let ast = parser::parse(&lexer::lex(source)).expect("solve and graph should parse");
     assert!(matches!(ast.statements[0], crate::ast::Statement::Solve { .. }));
