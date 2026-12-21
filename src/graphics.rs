@@ -40,15 +40,13 @@ impl Runtime {
 
     pub fn draw(&mut self, command: Command) {
         match command {
-            Command::Circle { radius, x, y } => {
-                draw_circle(&mut self.buffer, radius, x, y)
-            }
+            Command::Circle { radius, x, y } => draw_circle(&mut self.buffer, radius, x, y),
             Command::Rectangle {
                 width,
                 height,
                 x,
                 y,
-            } => draw_rectangle(&mut self.buffer, width, height, x, y)
+            } => draw_rectangle(&mut self.buffer, width, height, x, y),
         }
     }
 
