@@ -1,8 +1,6 @@
 mod ast;
 mod bytecode;
-mod interpreter;
 mod ir;
-mod ir_runtime;
 mod lexer;
 mod lower;
 mod parser;
