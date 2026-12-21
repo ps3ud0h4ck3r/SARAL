@@ -445,10 +445,6 @@ impl std::fmt::Display for InstructionCode {
             InstructionCode::Reply(value) => write!(f, "REPLY {}", value),
             InstructionCode::Remember { name, value } => write!(f, "REMEMBER {} <- {}", name, value),
             InstructionCode::Return => write!(f, "RETURN"),
-            InstructionCode::BotStart { name } => write!(f, "BOT {}", name),
-            InstructionCode::UserSaysHandler { id, phrase } => write!(f, "USER_SAYS_HANDLER {} {}", id, phrase),
-            InstructionCode::Reply(value) => write!(f, "REPLY {}", value),
-            InstructionCode::Remember { name, value } => write!(f, "REMEMBER {} <- {}", name, value),
         }
     }
 }
