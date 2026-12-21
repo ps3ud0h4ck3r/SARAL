@@ -41,6 +41,8 @@ SARAL v0.1 supports:
 - `ASK`
 - `ANSWER`
 - `CALCULATE`
+- `SOLVE` for linear equations
+- `GRAPH` for plotting X/Y data lists
 - `IF / ELSE`
 - `REPEAT n TIMES`\n- `DRAW CIRCLE radius AT x y`\n- `DRAW RECTANGLE width height AT x y`
 - `CLEAR SCREEN`
@@ -280,6 +282,57 @@ LESSON "Fractions":
 
 Educational games and math challenges are built by combining these primitives with the existing `GAME`, graphics, input, random, and `CALCULATE` capabilities.
 
+## Mathematics
+
+Phase 10 adds a beginner-friendly mathematics library.
+
+Advanced expressions:
+```srl
+CALCULATE (25 + 15) * 2
+CALCULATE 2 ^ 8
+```
+
+Scientific functions:
+```srl
+CALCULATE SQRT(144)
+CALCULATE SIN(PI() / 2)
+CALCULATE LOG(100, 10)
+CALCULATE DEGREES(PI())
+```
+
+Statistics:
+```srl
+SET marks = [78, 85, 91, 67, 88]
+SHOW MEAN(marks)
+SHOW MEDIAN(marks)
+SHOW MODE(marks)
+SHOW MIN(marks)
+SHOW MAX(marks)
+SHOW RANGE(marks)
+SHOW SUM(marks)
+```
+
+Geometry:
+```srl
+SHOW AREA_CIRCLE(7)
+SHOW AREA_RECTANGLE(10, 5)
+SHOW DISTANCE(0, 0, 3, 4)
+SHOW PYTHAGORAS(3, 4)
+```
+
+Linear equations:
+```srl
+SOLVE 3 * x + 2 = x + 10
+SHOW x
+```
+
+Graphs use two equal-length data lists:
+```srl
+GRAPH [0, 1, 2, 3, 4] [0, 1, 4, 9]
+```
+
+Supported math utilities include `PI`, `SQRT`, `ABS`, `SIN`, `COS`, `TAN`, `ASIN`, `ACOS`, `ATAN`, `LN`, `LOG10`, `LOG`, `EXP`, `FLOOR`, `CEIL`, `ROUND`, `POW`, `SUM`, `MEAN`, `MEDIAN`, `MODE`, `MIN`, `MAX`, `RANGE`, `COUNT`, `AREA_CIRCLE`, `CIRCUMFERENCE_CIRCLE`, `AREA_RECTANGLE`, `PERIMETER_RECTANGLE`, `DISTANCE`, `PYTHAGORAS`, `DEGREES`, and `RADIANS`.
+
 ## Bots and AI-like programming
 
 SARAL bots are intentionally rule-based and beginner-friendly. They do not require an AI service or an internet connection.
@@ -304,3 +357,16 @@ Multiple matching handlers can be defined. SARAL selects among matching handlers
 `REMEMBER` stores information in the normal SARAL variable environment, so bot memory can be reused by later handlers.
 
 The bot loop is interactive at the terminal. Type `exit` to stop it.
+
+
+## Phase 10, Mathematics
+
+- [x] CALCULATE
+- [x] SOLVE
+- [x] Advanced mathematical expressions
+- [x] Variables in linear equations
+- [x] Geometry utilities
+- [x] Statistics
+- [x] Graph plotting
+- [x] Scientific functions
+- [x] Math utilities
