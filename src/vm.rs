@@ -56,8 +56,7 @@ impl Vm {
                         .iter()
                         .map(|item| self.resolve(item))
                         .collect::<Result<Vec<_>, _>>()?;
-                    self.temporaries
-                        .insert(*destination, Value::List(values));
+                    self.temporaries.insert(*destination, Value::List(values));
                     pc += 1;
                 }
                 InstructionCode::Index {
