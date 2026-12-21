@@ -23,6 +23,7 @@ pub fn run(program: &Program) -> Result<(), String> {
         quiz_correct: false,
         quiz_deadline: None,
         quiz_randomize: false,
+        bot_active: false,
     };
     vm.execute(program)
 }
@@ -64,6 +65,7 @@ struct Vm {
     quiz_correct: bool,
     quiz_deadline: Option<Instant>,
     quiz_randomize: bool,
+    bot_active: bool,
 }
 
 impl Vm {
@@ -76,6 +78,8 @@ impl Vm {
         let recurring_events = handlers.iter().any(|(_, kind, _)| !matches!(kind, EventKindCode::Start | EventKindCode::Custom(_)));
         let mut start_fired = false;
         let mut timers: HashMap<usize, Instant> = HashMap::new();
+        let bot_handlers = collect_bot_handlers(program);
+        let mut bot_started = false;
 
         loop {
             if pc >= program.instructions.len() {
@@ -89,6 +93,40 @@ impl Vm {
                         pc = target;
                         continue;
                     }
+                }
+                if !recurring_events && !bot_handlers.is_empty() {
+                    if !bot_started {
+                        bot_started = true;
+                        self.bot_active = true;
+                        println!("\nBot is ready. Type 'exit' to stop.");
+                    }
+                    print!("You: ");
+                    io::stdout().flush().map_err(|e| format!("Could not flush output: {}", e))?;
+                    let mut input = String::new();
+                    io::stdin().read_line(&mut input).map_err(|e| format!("Could not read input: {}", e))?;
+                    let input = input.trim().to_string();
+                    if input.eq_ignore_ascii_case("exit") {
+                        break;
+                    }
+                    let mut matches = Vec::new();
+                    for (_, phrase, target) in &bot_handlers {
+                        let phrase = match self.resolve(phrase)? {
+                            Value::String(v) => v,
+                            _ => continue,
+                        };
+                        if bot_match(&input, &phrase) {
+                            matches.push(*target);
+                        }
+                    }
+                    if !matches.is_empty() {
+                        self.rng_state = self.rng_state.wrapping_mul(6364136223846793005).wrapping_add(1);
+                        let target = matches[(self.rng_state as usize) % matches.len()];
+                        event_stack.push(program.instructions.len());
+                        pc = target;
+                        continue;
+                    }
+                    println!("Bot: I don't understand that yet.");
+                    continue;
                 }
                 if !recurring_events {
                     break;
@@ -263,7 +301,25 @@ impl Vm {
                     });
                     pc = *target;
                 }
-                InstructionCode::EventHandler { .. } => { pc += 1; }
+                InstructionCode::EventHandler { .. } | InstructionCode::UserSaysHandler { .. } => { pc += 1; }
+                InstructionCode::BotStart { name } => {
+                    let name = match self.resolve(name)? {
+                        Value::String(v) => v,
+                        _ => return Err("BOT name must be a string".into()),
+                    };
+                    println!("\n=== Bot: {} ===", name);
+                    self.bot_active = true;
+                    pc += 1;
+                }
+                InstructionCode::Reply(value) => {
+                    println!("Bot: {}", self.resolve(value)?);
+                    pc += 1;
+                }
+                InstructionCode::Remember { name, value } => {
+                    let value = self.resolve(value)?;
+                    self.variables.insert(name.clone(), value);
+                    pc += 1;
+                }
                 InstructionCode::Emit(value) => {
                     let name = match self.resolve(value)? {
                         Value::String(v) => v,
@@ -696,4 +752,21 @@ fn point(x: Value, y: Value) -> Result<(usize, usize), String> {
         }
         _ => Err("Graphics coordinates must be numbers".into()),
     }
+}
+
+
+fn collect_bot_handlers(program: &Program) -> Vec<(usize, crate::ir::Operand, usize)> {
+    let mut handlers = Vec::new();
+    for (index, instruction) in program.instructions.iter().enumerate() {
+        if let InstructionCode::UserSaysHandler { id, phrase } = instruction {
+            handlers.push((*id, phrase.clone(), index + 1));
+        }
+    }
+    handlers
+}
+
+fn bot_match(input: &str, phrase: &str) -> bool {
+    let input = input.trim().to_ascii_lowercase();
+    let phrase = phrase.trim().to_ascii_lowercase();
+    !phrase.is_empty() && (input == phrase || input.contains(&phrase) || phrase.contains(&input))
 }
