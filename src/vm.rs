@@ -1,0 +1,152 @@
+use std::collections::HashMap;
+use std::io::{self, Write};
+
+use crate::ast::BinaryOperator;
+use crate::bytecode::{InstructionCode, Program, Value};
+
+pub fn run(program: &Program) -> Result<(), String> {
+    let mut vm = Vm {
+        variables: HashMap::new(),
+        temporaries: HashMap::new(),
+    };
+    vm.execute(program)
+}
+
+struct Vm {
+    variables: HashMap<String, Value>,
+    temporaries: HashMap<usize, Value>,
+}
+
+impl Vm {
+    fn execute(&mut self, program: &Program) -> Result<(), String> {
+        let mut pc = 0usize;
+
+        while pc < program.instructions.len() {
+            match &program.instructions[pc] {
+                InstructionCode::Load { destination, value } => {
+                    let value = self.resolve(value)?;
+                    self.temporaries.insert(*destination, value);
+                    pc += 1;
+                }
+                InstructionCode::Store { name, value } => {
+                    let value = self.resolve(value)?;
+                    self.variables.insert(name.clone(), value);
+                    pc += 1;
+                }
+                InstructionCode::Binary {
+                    destination,
+                    left,
+                    operator,
+                    right,
+                } => {
+                    let value = binary(self.resolve(left)?, *operator, self.resolve(right)?)?;
+                    self.temporaries.insert(*destination, value);
+                    pc += 1;
+                }
+                InstructionCode::Print(value) => {
+                    println!("{}", self.resolve(value)?);
+                    pc += 1;
+                }
+                InstructionCode::Input { prompt, target } => {
+                    print!("{}", self.resolve(prompt)?);
+                    io::stdout()
+                        .flush()
+                        .map_err(|e| format!("Could not flush output: {}", e))?;
+
+                    let mut input = String::new();
+                    io::stdin()
+                        .read_line(&mut input)
+                        .map_err(|e| format!("Could not read input: {}", e))?;
+
+                    self.variables
+                        .insert(target.clone(), Value::String(input.trim_end().to_string()));
+                    pc += 1;
+                }
+                InstructionCode::Jump { target } => {
+                    pc = *target;
+                }
+                InstructionCode::JumpIfFalse { condition, target } => {
+                    match self.resolve(condition)? {
+                        Value::Boolean(true) => pc += 1,
+                        Value::Boolean(false) => pc = *target,
+                        _ => return Err("IF condition must be TRUE or FALSE".into()),
+                    }
+                }
+            }
+        }
+
+        Ok(())
+    }
+
+    fn resolve(&self, operand: &crate::ir::Operand) -> Result<Value, String> {
+        match operand {
+            crate::ir::Operand::Constant(value) => Ok(value.clone()),
+            crate::ir::Operand::Variable(name) => self
+                .variables
+                .get(name)
+                .cloned()
+                .ok_or_else(|| format!("Unknown variable '{}'", name)),
+            crate::ir::Operand::Temporary(id) => self
+                .temporaries
+                .get(id)
+                .cloned()
+                .ok_or_else(|| format!("Unknown temporary %{}", id)),
+        }
+    }
+}
+
+fn binary(left: Value, operator: BinaryOperator, right: Value) -> Result<Value, String> {
+    use BinaryOperator::*;
+
+    match operator {
+        Add => match (left, right) {
+            (Value::Number(a), Value::Number(b)) => Ok(Value::Number(a + b)),
+            (Value::String(a), Value::String(b)) => Ok(Value::String(a + &b)),
+            (Value::String(a), b) => Ok(Value::String(a + &b.to_string())),
+            (a, Value::String(b)) => Ok(Value::String(a.to_string() + &b)),
+            _ => Err("Cannot use + with these values".into()),
+        },
+        Subtract => numbers(left, right, |a, b| a - b),
+        Multiply => numbers(left, right, |a, b| a * b),
+        Divide => {
+            if matches!(right, Value::Number(0.0)) {
+                return Err("Cannot divide by zero".into());
+            }
+            numbers(left, right, |a, b| a / b)
+        }
+        Modulo => numbers(left, right, |a, b| a % b),
+        Equal => Ok(Value::Boolean(values_equal(&left, &right))),
+        NotEqual => Ok(Value::Boolean(!values_equal(&left, &right))),
+        Greater => compare_numbers(left, right, |a, b| a > b),
+        GreaterEqual => compare_numbers(left, right, |a, b| a >= b),
+        Less => compare_numbers(left, right, |a, b| a < b),
+        LessEqual => compare_numbers(left, right, |a, b| a <= b),
+    }
+}
+
+fn values_equal(left: &Value, right: &Value) -> bool {
+    match (left, right) {
+        (Value::String(a), Value::String(b)) => a == b,
+        (Value::Number(a), Value::Number(b)) => a == b,
+        (Value::Boolean(a), Value::Boolean(b)) => a == b,
+        _ => false,
+    }
+}
+
+fn numbers(left: Value, right: Value, op: impl FnOnce(f64, f64) -> f64) -> Result<Value, String> {
+    match (left, right) {
+        (Value::Number(a), Value::Number(b)) => Ok(Value::Number(op(a, b))),
+        _ => Err("This operator requires numbers".into()),
+    }
+}
+
+fn compare_numbers(
+    left: Value,
+    right: Value,
+    op: impl FnOnce(f64, f64) -> bool,
+) -> Result<Value, String> {
+    match (left, right) {
+        (Value::Number(a), Value::Number(b)) => Ok(Value::Boolean(op(a, b))),
+        _ => Err("Comparison requires numbers".into()),
+    }
+}
