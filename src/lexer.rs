@@ -1,21 +1,76 @@
 #[derive(Debug, Clone, PartialEq)]
 pub enum Token {
-    Show, Set, If, Else, True, False,
+    Show, Set, Ask, Answer, Calculate, Repeat, Times,
+    If, Else, True, False,
     Identifier(String), Number(f64), String(String),
     Plus, Minus, Star, Slash, Percent,
     Equal, EqualEqual, NotEqual, Greater, GreaterEqual, Less, LessEqual,
-    Colon, Newline, Eof,
+    Colon, Newline, Indent, Dedent, Eof,
 }
 
 pub fn lex(source: &str) -> Vec<Token> {
     let mut tokens = Vec::new();
-    let chars: Vec<char> = source.chars().collect();
-    let mut i = 0;
+    let lines: Vec<&str> = source.lines().collect();
+    let mut indent_stack = vec![0usize];
+
+    for line in lines {
+        let mut chars = line.chars().peekable();
+        let mut spaces = 0usize;
+
+        while let Some(&c) = chars.peek() {
+            if c == ' ' {
+                spaces += 1;
+                chars.next();
+            } else if c == '\t' {
+                spaces += 4;
+                chars.next();
+            } else {
+                break;
+            }
+        }
+
+        let rest: String = chars.collect();
+        let trimmed = rest.trim();
+        if trimmed.is_empty() || trimmed.starts_with('#') {
+            continue;
+        }
+
+        let current_indent = *indent_stack.last().unwrap();
+        if spaces > current_indent {
+            indent_stack.push(spaces);
+            tokens.push(Token::Indent);
+        } else if spaces < current_indent {
+            while spaces < *indent_stack.last().unwrap() {
+                indent_stack.pop();
+                tokens.push(Token::Dedent);
+            }
+            if spaces != *indent_stack.last().unwrap() {
+                tokens.push(Token::Dedent);
+                indent_stack.push(spaces);
+                tokens.push(Token::Indent);
+            }
+        }
+
+        lex_line(trimmed, &mut tokens);
+        tokens.push(Token::Newline);
+    }
+
+    while indent_stack.len() > 1 {
+        indent_stack.pop();
+        tokens.push(Token::Dedent);
+    }
+    tokens.push(Token::Eof);
+    tokens
+}
+
+fn lex_line(line: &str, tokens: &mut Vec<Token>) {
+    let chars: Vec<char> = line.chars().collect();
+    let mut i = 0usize;
 
     while i < chars.len() {
         match chars[i] {
             ' ' | '\t' | '\r' => i += 1,
-            '\n' => { tokens.push(Token::Newline); i += 1; }
+            '#' => break,
             ':' => { tokens.push(Token::Colon); i += 1; }
             '+' => { tokens.push(Token::Plus); i += 1; }
             '-' => { tokens.push(Token::Minus); i += 1; }
@@ -58,15 +113,21 @@ pub fn lex(source: &str) -> Vec<Token> {
                 while i < chars.len() && (chars[i].is_ascii_alphanumeric() || chars[i] == '_') { i += 1; }
                 let word: String = chars[start..i].iter().collect();
                 tokens.push(match word.to_uppercase().as_str() {
-                    "SHOW" => Token::Show, "SET" => Token::Set, "IF" => Token::If,
-                    "ELSE" => Token::Else, "TRUE" => Token::True, "FALSE" => Token::False,
+                    "SHOW" => Token::Show,
+                    "SET" => Token::Set,
+                    "ASK" => Token::Ask,
+                    "ANSWER" => Token::Answer,
+                    "CALCULATE" => Token::Calculate,
+                    "REPEAT" => Token::Repeat,
+                    "TIMES" => Token::Times,
+                    "IF" => Token::If,
+                    "ELSE" => Token::Else,
+                    "TRUE" => Token::True,
+                    "FALSE" => Token::False,
                     _ => Token::Identifier(word),
                 });
             }
             _ => i += 1,
         }
     }
-
-    tokens.push(Token::Eof);
-    tokens
 }
