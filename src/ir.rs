@@ -43,8 +43,12 @@ pub enum Instruction {
         target: usize,
     },
     Label(usize),
-    FunctionStart { name: String },
-    Call { name: String },
+    FunctionStart {
+        name: String,
+    },
+    Call {
+        name: String,
+    },
     Return,
 }
 
