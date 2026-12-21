@@ -65,6 +65,8 @@ pub enum Instruction {
         name: String,
         arguments: Vec<Operand>,
     },
+    DrawCircle { radius: Operand },
+    DrawRectangle { width: Operand, height: Operand },
     Return,
 }
 
@@ -165,6 +167,10 @@ impl std::fmt::Display for Instruction {
                         .collect::<Vec<_>>()
                         .join(", ")
                 )
+            }
+            Instruction::DrawCircle { radius } => write!(f, "DRAW CIRCLE {}", radius),
+            Instruction::DrawRectangle { width, height } => {
+                write!(f, "DRAW RECTANGLE {} {}", width, height)
             }
             Instruction::Return => write!(f, "RETURN"),
         }
