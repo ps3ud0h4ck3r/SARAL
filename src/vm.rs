@@ -60,6 +60,10 @@ struct Vm {
     initial_positions: HashMap<String, (f64, f64)>,
     game_over: bool,
     rng_state: u64,
+    quiz_score: f64,
+    quiz_correct: bool,
+    quiz_deadline: Option<Instant>,
+    quiz_randomize: bool,
 }
 
 impl Vm {
