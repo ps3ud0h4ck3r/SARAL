@@ -276,6 +276,17 @@ impl Lowerer {
                     y,
                 });
             }
+            Statement::Sprite { name, path } => {
+                self.instructions.push(Instruction::Sprite { name: name.clone(), path: self.lower_expr(path) });
+            }
+            Statement::Background { path } => self.instructions.push(Instruction::Background { path: self.lower_expr(path) }),
+            Statement::Sound { path } => self.instructions.push(Instruction::Sound { path: self.lower_expr(path) }),
+            Statement::Music { path } => self.instructions.push(Instruction::Music { path: self.lower_expr(path) }),
+            Statement::StopMusic => self.instructions.push(Instruction::StopMusic),
+            Statement::Scene { name, body } => {
+                self.instructions.push(Instruction::SceneStart { name: name.clone() });
+                for statement in body { self.lower_statement(statement); }
+            }
             Statement::Function { .. } => {}
             Statement::If {
                 condition,
