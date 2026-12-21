@@ -1,0 +1,19 @@
+# SARAL core language example
+
+SHOW "Welcome to SARAL!"
+
+ASK "What is your name? "
+SET name = ANSWER
+SHOW "Hello, " + name
+
+SET marks = 87
+
+IF marks >= 90:
+    SHOW "Excellent"
+ELSE:
+    SHOW "Keep practicing"
+
+REPEAT 3 TIMES:
+    SHOW "SARAL is simple!"
+
+CALCULATE 25 + 15 * 2
