@@ -216,6 +216,19 @@ impl Lowerer {
                     y,
                 });
             }
+            Statement::Velocity { name, x, y } => {
+                let x = self.lower_expr(x); let y = self.lower_expr(y);
+                self.instructions.push(Instruction::Velocity { name: name.clone(), x, y });
+            }
+            Statement::Boundary { name, min_x, max_x, min_y, max_y } => {
+                let min_x = self.lower_expr(min_x); let max_x = self.lower_expr(max_x);
+                let min_y = self.lower_expr(min_y); let max_y = self.lower_expr(max_y);
+                self.instructions.push(Instruction::Boundary { name: name.clone(), min_x, max_x, min_y, max_y });
+            }
+            Statement::Score(value) => self.instructions.push(Instruction::Score(self.lower_expr(value))),
+            Statement::Lives(value) => self.instructions.push(Instruction::Lives(self.lower_expr(value))),
+            Statement::GameOver => self.instructions.push(Instruction::GameOver),
+            Statement::Restart => self.instructions.push(Instruction::Restart),
             Statement::Move { name, x, y } => {
                 let x = self.lower_expr(x);
                 let y = self.lower_expr(y);
@@ -301,6 +314,16 @@ impl Lowerer {
             Expr::Number(value) => Operand::Constant(Value::Number(*value)),
             Expr::Boolean(value) => Operand::Constant(Value::Boolean(*value)),
             Expr::Identifier(name) => Operand::Variable(name.clone()),
+            Expr::Random(max) => {
+                let max = self.lower_expr(max); let destination = self.temp();
+                self.instructions.push(Instruction::Random { destination, max });
+                Operand::Temporary(destination)
+            }
+            Expr::Touches { left, right } => {
+                let destination = self.temp();
+                self.instructions.push(Instruction::Touches { destination, left: left.clone(), right: right.clone() });
+                Operand::Temporary(destination)
+            }
             Expr::KeyPressed(key) => {
                 let key = self.lower_expr(key);
                 let destination = self.temp();
