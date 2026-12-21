@@ -56,6 +56,7 @@ pub enum Token {
     Flashcard,
     Lesson,
     Randomize,
+    Points,
     Identifier(String),
     Number(f64),
     String(String),
@@ -301,6 +302,7 @@ fn lex_line(line: &str, tokens: &mut Vec<Token>) {
                     "FLASHCARD" => Token::Flashcard,
                     "LESSON" => Token::Lesson,
                     "RANDOMIZE" => Token::Randomize,
+                    "POINTS" => Token::Points,
                     _ => Token::Identifier(word),
                 });
             }
