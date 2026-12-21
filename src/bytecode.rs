@@ -64,6 +64,11 @@ pub enum InstructionCode {
         x: Operand,
         y: Operand,
     },
+    GameStart { name: Operand },
+    CreatePlayer { name: String },
+    CreateObject { name: String },
+    Position { name: String, x: Operand, y: Operand },
+    Move { name: String, x: Operand, y: Operand },
     Return,
 }
 
@@ -188,6 +193,19 @@ pub fn compile(ir: &IrProgram) -> Result<Program, String> {
                 x: x.clone(),
                 y: y.clone(),
             },
+            Instruction::GameStart { name } => InstructionCode::GameStart { name: name.clone() },
+            Instruction::CreatePlayer { name } => InstructionCode::CreatePlayer { name: name.clone() },
+            Instruction::CreateObject { name } => InstructionCode::CreateObject { name: name.clone() },
+            Instruction::Position { name, x, y } => InstructionCode::Position {
+                name: name.clone(),
+                x: x.clone(),
+                y: y.clone(),
+            },
+            Instruction::Move { name, x, y } => InstructionCode::Move {
+                name: name.clone(),
+                x: x.clone(),
+                y: y.clone(),
+            },
             Instruction::Return => InstructionCode::Return,
             Instruction::Label(_) => continue,
         };
@@ -276,6 +294,11 @@ impl std::fmt::Display for InstructionCode {
             } => {
                 write!(f, "DRAW RECTANGLE {} {} AT {} {}", width, height, x, y)
             }
+            InstructionCode::GameStart { name } => write!(f, "GAME {}", name),
+            InstructionCode::CreatePlayer { name } => write!(f, "PLAYER {}", name),
+            InstructionCode::CreateObject { name } => write!(f, "OBJECT {}", name),
+            InstructionCode::Position { name, x, y } => write!(f, "POSITION {} AT {} {}", name, x, y),
+            InstructionCode::Move { name, x, y } => write!(f, "MOVE {} TO {} {}", name, x, y),
             InstructionCode::Return => write!(f, "RETURN"),
         }
     }
