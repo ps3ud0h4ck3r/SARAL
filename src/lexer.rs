@@ -17,9 +17,15 @@ pub fn lex(source: &str) -> Vec<Token> {
         let mut chars = line.chars().peekable();
         let mut spaces = 0usize;
         while let Some(&c) = chars.peek() {
-            if c == ' ' { spaces += 1; chars.next(); }
-            else if c == '\t' { spaces += 4; chars.next(); }
-            else { break; }
+            if c == ' ' {
+                spaces += 1;
+                chars.next();
+            } else if c == '\t' {
+                spaces += 4;
+                chars.next();
+            } else {
+                break;
+            }
         }
         let rest: String = chars.collect();
         let trimmed = rest.trim();
