@@ -1,0 +1,19 @@
+QUIZ "Science Challenge":
+    QUESTION "Which planet is known as the Red Planet?"
+    TIMER 30000
+    RANDOMIZE
+    OPTIONS:
+        "Earth"
+        "Mars"
+        "Jupiter"
+        "Venus"
+    ANSWER "Mars"
+    POINTS 10
+
+QUESTION "What gas do plants use for photosynthesis?"
+OPTIONS:
+    "Oxygen"
+    "Carbon Dioxide"
+    "Helium"
+ANSWER "Carbon Dioxide"
+POINTS 10
