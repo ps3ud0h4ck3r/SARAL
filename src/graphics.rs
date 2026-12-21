@@ -4,8 +4,17 @@ const WIDTH: usize = 800;
 const HEIGHT: usize = 600;
 
 pub enum Command {
-    Circle { radius: usize },
-    Rectangle { width: usize, height: usize },
+    Circle {
+        radius: usize,
+        x: usize,
+        y: usize,
+    },
+    Rectangle {
+        width: usize,
+        height: usize,
+        x: usize,
+        y: usize,
+    },
 }
 
 pub fn show(commands: &[Command]) -> Result<(), String> {
@@ -17,8 +26,13 @@ pub fn show(commands: &[Command]) -> Result<(), String> {
 
     for command in commands {
         match command {
-            Command::Circle { radius } => draw_circle(&mut buffer, *radius),
-            Command::Rectangle { width, height } => draw_rectangle(&mut buffer, *width, *height),
+            Command::Circle { radius, x, y } => draw_circle(&mut buffer, *radius, *x, *y),
+            Command::Rectangle {
+                width,
+                height,
+                x,
+                y,
+            } => draw_rectangle(&mut buffer, *width, *height, *x, *y),
         }
     }
 
@@ -34,9 +48,9 @@ pub fn show(commands: &[Command]) -> Result<(), String> {
     Ok(())
 }
 
-fn draw_circle(buffer: &mut [u32], radius: usize) {
-    let cx = (WIDTH / 2) as i32;
-    let cy = (HEIGHT / 2) as i32;
+fn draw_circle(buffer: &mut [u32], radius: usize, x: usize, y: usize) {
+    let cx = x.min(WIDTH.saturating_sub(1)) as i32;
+    let cy = y.min(HEIGHT.saturating_sub(1)) as i32;
     let r = radius.min(WIDTH.min(HEIGHT) / 2) as i32;
     let r2 = r * r;
 
@@ -51,11 +65,11 @@ fn draw_circle(buffer: &mut [u32], radius: usize) {
     }
 }
 
-fn draw_rectangle(buffer: &mut [u32], width: usize, height: usize) {
+fn draw_rectangle(buffer: &mut [u32], width: usize, height: usize, x: usize, y: usize) {
     let w = width.min(WIDTH);
     let h = height.min(HEIGHT);
-    let left = (WIDTH - w) / 2;
-    let top = (HEIGHT - h) / 2;
+    let left = x.saturating_sub(w / 2).min(WIDTH.saturating_sub(w));
+    let top = y.saturating_sub(h / 2).min(HEIGHT.saturating_sub(h));
 
     for y in top..top + h {
         for x in left..left + w {
