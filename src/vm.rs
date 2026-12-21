@@ -1,8 +1,9 @@
 use std::collections::HashMap;
 use std::io::{self, Write};
+use std::time::{Duration, Instant};
 
 use crate::ast::BinaryOperator;
-use crate::bytecode::{InstructionCode, Program};
+use crate::bytecode::{EventKindCode, InstructionCode, Program};
 use crate::ir::Value;
 
 pub fn run(program: &Program) -> Result<(), String> {
@@ -61,8 +62,78 @@ impl Vm {
     fn execute(&mut self, program: &Program) -> Result<(), String> {
         let mut pc = 0usize;
         let mut graphics: Option<crate::graphics::Runtime> = None;
+        let mut event_stack: Vec<usize> = Vec::new();
+        let handlers = collect_event_handlers(program);
+        let start_handler = handlers.iter().find(|(_, kind, _)| matches!(kind, EventKindCode::Start)).map(|(_, _, target)| *target);
+        let recurring_events = handlers.iter().any(|(_, kind, _)| !matches!(kind, EventKindCode::Start | EventKindCode::Custom(_)));
+        let mut start_fired = false;
+        let mut timers: HashMap<usize, Instant> = HashMap::new();
 
-        while pc < program.instructions.len() {
+        loop {
+            if pc >= program.instructions.len() {
+                if !start_fired {
+                    start_fired = true;
+                    if let Some(target) = start_handler {
+                        event_stack.push(program.instructions.len());
+                        pc = target;
+                        continue;
+                    }
+                }
+                if !recurring_events {
+                    break;
+                }
+
+                if graphics.is_none() {
+                    graphics = Some(crate::graphics::Runtime::new()?);
+                }
+                let runtime = graphics.as_mut().unwrap();
+                runtime.poll()?;
+
+                let mut fired: Option<usize> = None;
+                for (id, kind, target) in &handlers {
+                    let matches = match kind {
+                        EventKindCode::Start | EventKindCode::Custom(_) => false,
+                        EventKindCode::Update => true,
+                        EventKindCode::KeyPressed(key) => {
+                            let key = match self.resolve(key)? {
+                                Value::String(v) => v,
+                                _ => return Err("KEY PRESSED event requires a key name string".into()),
+                            };
+                            runtime.key_just_pressed(&key)?
+                        }
+                        EventKindCode::Touches { left, right } => self.touches(left, right)?,
+                        EventKindCode::Clicked => runtime.mouse_clicked(),
+                        EventKindCode::Timer(interval) => {
+                            let interval = number(self.resolve(interval)?, "TIMER")?;
+                            if interval < 0.0 {
+                                return Err("TIMER interval cannot be negative".into());
+                            }
+                            let entry = timers.entry(*id).or_insert_with(Instant::now);
+                            if entry.elapsed() >= Duration::from_millis(interval as u64) {
+                                *entry = Instant::now();
+                                true
+                            } else {
+                                false
+                            }
+                        }
+                    };
+                    if matches {
+                        fired = Some(*target);
+                        break;
+                    }
+                }
+
+                self.tick_physics();
+                if let Some(target) = fired {
+                    event_stack.push(program.instructions.len());
+                    pc = target;
+                    continue;
+                }
+                std::thread::sleep(Duration::from_millis(16));
+                continue;
+            }
+
+            match &program.instructions[pc] {
             match &program.instructions[pc] {
                 InstructionCode::Load { destination, value } => {
                     let value = self.resolve(value)?;
@@ -182,6 +253,22 @@ impl Vm {
                         bindings,
                     });
                     pc = *target;
+                }
+                InstructionCode::EventHandler { .. } => { pc += 1; }
+                InstructionCode::Emit(value) => {
+                    let name = match self.resolve(value)? {
+                        Value::String(v) => v,
+                        _ => return Err("EMIT requires an event name string".into()),
+                    };
+                    if let Some((_, _, target)) = handlers.iter().find(|(_, kind, _)| matches!(kind, EventKindCode::Custom(event) if event.eq_ignore_ascii_case(&name))) {
+                        event_stack.push(pc + 1);
+                        pc = *target;
+                    } else {
+                        pc += 1;
+                    }
+                }
+                InstructionCode::EventReturn => {
+                    pc = event_stack.pop().ok_or_else(|| "EVENT RETURN used outside an event handler".to_string())?;
                 }
                 InstructionCode::GameStart { name } => {
                     let name = match self.resolve(name)? {
@@ -418,6 +505,16 @@ impl Vm {
                 .ok_or_else(|| format!("Unknown temporary %{}", id)),
         }
     }
+}
+
+fn collect_event_handlers(program: &Program) -> Vec<(usize, EventKindCode, usize)> {
+    let mut handlers = Vec::new();
+    for (index, instruction) in program.instructions.iter().enumerate() {
+        if let InstructionCode::EventHandler { id, kind } = instruction {
+            handlers.push((*id, kind.clone(), index + 1));
+        }
+    }
+    handlers
 }
 
 fn binary(left: Value, operator: BinaryOperator, right: Value) -> Result<Value, String> {
