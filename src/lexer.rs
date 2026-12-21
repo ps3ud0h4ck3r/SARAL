@@ -84,9 +84,13 @@ fn lex_line(line: &str, tokens: &mut Vec<Token>) {
             '"' => {
                 i += 1;
                 let start = i;
-                while i < chars.len() && chars[i] != '"' { i += 1; }
+                while i < chars.len() && chars[i] != '"' {
+                    i += 1;
+                }
                 tokens.push(Token::String(chars[start..i].iter().collect()));
-                if i < chars.len() { i += 1; }
+                if i < chars.len() {
+                    i += 1;
+                }
             }
             c if c.is_ascii_digit() => {
                 let start = i;
