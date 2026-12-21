@@ -494,7 +494,7 @@ impl<'a> Parser<'a> {
         let right = self.parse_expression(0)?;
         let (variable, a, b) = linear_form(&left)?;
         let (right_variable, c, d) = linear_form(&right)?;
-        let variable = if variable.is_empty() { right_variable } else { variable };
+        let variable = if variable.is_empty() { right_variable.clone() } else { variable };
         if variable.is_empty() {
             return Err("SOLVE needs an equation containing a variable".into());
         }
