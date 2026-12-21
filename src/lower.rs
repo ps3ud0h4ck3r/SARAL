@@ -78,6 +78,20 @@ impl Lowerer {
                 let value = self.lower_expr(expr);
                 self.instructions.push(Instruction::Print(value));
             }
+            Statement::Solve { variable, a, b, c, d } => {
+                self.instructions.push(Instruction::Solve {
+                    variable: variable.clone(),
+                    a: *a,
+                    b: *b,
+                    c: *c,
+                    d: *d,
+                });
+            }
+            Statement::Graph { x, y } => {
+                let x = self.lower_expr(x);
+                let y = self.lower_expr(y);
+                self.instructions.push(Instruction::Graph { x, y });
+            }
             Statement::Set { name, value } => {
                 let value = self.lower_expr(value);
                 self.instructions.push(Instruction::Store {
@@ -449,6 +463,16 @@ impl Lowerer {
                     destination,
                     collection,
                     index,
+                });
+                Operand::Temporary(destination)
+            }
+            Expr::Call { name, arguments } => {
+                let arguments = arguments.iter().map(|arg| self.lower_expr(arg)).collect();
+                let destination = self.temp();
+                self.instructions.push(Instruction::MathCall {
+                    destination,
+                    name: name.clone(),
+                    arguments,
                 });
                 Operand::Temporary(destination)
             }
