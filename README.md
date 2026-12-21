@@ -370,3 +370,108 @@ The bot loop is interactive at the terminal. Type `exit` to stop it.
 - [x] Graph plotting
 - [x] Scientific functions
 - [x] Math utilities
+
+## Phase 11, Standard Library
+
+Phase 11 adds a reusable standard library while keeping SARAL's beginner-friendly function-call syntax.
+
+### String utilities
+
+```srl
+SHOW LENGTH("SARAL")
+SHOW UPPER("saral")
+SHOW LOWER("SARAL")
+SHOW TRIM("  hello  ")
+SHOW CONTAINS("hello saral", "saral")
+SHOW REPLACE("hello", "hello", "SARAL")
+SHOW SUBSTRING("SARAL", 0, 3)
+SHOW SPLIT("red,green,blue", ",")
+SHOW JOIN(["red", "green", "blue"], "-")
+```
+
+### List utilities
+
+List helpers return a new list, so students can write:
+
+```srl
+SET marks = [78, 55, 91, 84]
+SHOW SORT(marks)
+SHOW REVERSE(marks)
+SHOW ADD(marks, 100)
+SHOW REMOVE(marks, 1)
+SHOW CONTAINS(marks, 91)
+SHOW LENGTH(marks)
+```
+
+### Random utilities
+
+```srl
+SHOW RANDOM_INT(1, 100)
+SHOW CHOICE(["Rock", "Paper", "Scissors"])
+SHOW RANDOM_ITEM(["A", "B", "C"])
+SHOW SHUFFLE([1, 2, 3, 4, 5])
+```
+
+`RANDOM_INT` is inclusive at both ends.
+
+### Time and date
+
+```srl
+SHOW TIME()
+SHOW DATE()
+SHOW NOW()
+SHOW YEAR()
+SHOW MONTH()
+SHOW DAY()
+```
+
+### File operations
+
+```srl
+WRITE_FILE("notes.txt", "Hello from SARAL")
+APPEND_FILE("notes.txt", " More text.")
+SHOW FILE_EXISTS("notes.txt")
+SHOW READ_FILE("notes.txt")
+```
+
+### Data utilities
+
+```srl
+SHOW TO_NUMBER("42.5")
+SHOW TO_STRING(42)
+SHOW TO_BOOL("true")
+SHOW TYPE_OF([1, 2, 3])
+```
+
+### JSON
+
+SARAL supports simple JSON conversion and dot-separated object lookup:
+
+```srl
+SET data = JSON_PARSE("{\"name\":\"Riya\",\"class\":7}")
+SHOW JSON_STRINGIFY(data)
+SHOW JSON_GET("{\"student\":{\"name\":\"Riya\"}}", "student.name")
+```
+
+### Basic networking
+
+For simple connected projects:
+
+```srl
+SHOW HTTP_GET("https://example.com")
+SHOW HTTP_POST("https://example.com/api", "{\"hello\":\"saral\"}")
+```
+
+Networking is synchronous and intended for simple educational examples. Programs need an internet connection for these functions.
+
+### Phase 11 checklist
+
+- [x] String utilities
+- [x] List utilities
+- [x] Math library
+- [x] Random library
+- [x] Time and date
+- [x] File operations
+- [x] Data utilities
+- [x] JSON support
+- [x] Basic networking
