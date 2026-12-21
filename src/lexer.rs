@@ -57,6 +57,11 @@ pub enum Token {
     Lesson,
     Randomize,
     Points,
+    Bot,
+    User,
+    Says,
+    Reply,
+    Remember,
     Identifier(String),
     Number(f64),
     String(String),
@@ -303,6 +308,11 @@ fn lex_line(line: &str, tokens: &mut Vec<Token>) {
                     "LESSON" => Token::Lesson,
                     "RANDOMIZE" => Token::Randomize,
                     "POINTS" => Token::Points,
+                    "BOT" => Token::Bot,
+                    "USER" => Token::User,
+                    "SAYS" => Token::Says,
+                    "REPLY" => Token::Reply,
+                    "REMEMBER" => Token::Remember,
                     _ => Token::Identifier(word),
                 });
             }
