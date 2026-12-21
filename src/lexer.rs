@@ -11,6 +11,7 @@ pub enum Token {
     Else,
     True,
     False,
+    In,
     Function,
     Call,
     Identifier(String),
@@ -32,6 +33,8 @@ pub enum Token {
     Comma,
     LeftParen,
     RightParen,
+    LeftBracket,
+    RightBracket,
     Newline,
     Indent,
     Dedent,
@@ -113,6 +116,14 @@ fn lex_line(line: &str, tokens: &mut Vec<Token>) {
             }
             ')' => {
                 tokens.push(Token::RightParen);
+                i += 1;
+            }
+            '[' => {
+                tokens.push(Token::LeftBracket);
+                i += 1;
+            }
+            ']' => {
+                tokens.push(Token::RightBracket);
                 i += 1;
             }
             '+' => {
@@ -203,6 +214,7 @@ fn lex_line(line: &str, tokens: &mut Vec<Token>) {
                     "ELSE" => Token::Else,
                     "TRUE" => Token::True,
                     "FALSE" => Token::False,
+                    "IN" => Token::In,
                     "FUNCTION" => Token::Function,
                     "CALL" => Token::Call,
                     _ => Token::Identifier(word),
