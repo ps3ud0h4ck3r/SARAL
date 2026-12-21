@@ -1,0 +1,80 @@
+use crate::ast::BinaryOperator;
+
+#[derive(Debug, Clone, PartialEq)]
+pub enum Value {
+    String(String),
+    Number(f64),
+    Boolean(bool),
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub enum Operand {
+    Constant(Value),
+    Variable(String),
+    Temporary(usize),
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub enum Instruction {
+    Load { destination: usize, value: Operand },
+    Store { name: String, value: Operand },
+    Binary { destination: usize, left: Operand, operator: BinaryOperator, right: Operand },
+    Print(Operand),
+    Input { prompt: Operand, target: String },
+    Jump { target: usize },
+    JumpIfFalse { condition: Operand, target: usize },
+    Label(usize),
+}
+
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct Program {
+    pub instructions: Vec<Instruction>,
+}
+
+impl std::fmt::Display for Value {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Value::String(v) => write!(f, "{}", v),
+            Value::Number(v) if v.fract() == 0.0 => write!(f, "{:.0}", v),
+            Value::Number(v) => write!(f, "{}", v),
+            Value::Boolean(v) => write!(f, "{}", v),
+        }
+    }
+}
+
+impl std::fmt::Display for Operand {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Operand::Constant(value) => write!(f, "{}", value),
+            Operand::Variable(name) => write!(f, "$" + "{}", name),
+            Operand::Temporary(id) => write!(f, "%{}", id),
+        }
+    }
+}
+
+impl std::fmt::Display for Instruction {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Instruction::Load { destination, value } => write!(f, "%{} = LOAD {}", destination, value),
+            Instruction::Store { name, value } => write!(f, "STORE {} <- {}", name, value),
+            Instruction::Binary { destination, left, operator, right } => write!(f, "%{} = {} {} {}", destination, left, operator, right),
+            Instruction::Print(value) => write!(f, "PRINT {}", value),
+            Instruction::Input { prompt, target } => write!(f, "INPUT {} -> {}", prompt, target),
+            Instruction::Jump { target } => write!(f, "JUMP L{}", target),
+            Instruction::JumpIfFalse { condition, target } => write!(f, "JUMP_IF_FALSE {} L{}", condition, target),
+            Instruction::Label(label) => write!(f, "L{}:", label),
+        }
+    }
+}
+
+impl std::fmt::Display for BinaryOperator {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        use BinaryOperator::*;
+        let text = match self {
+            Add => "+", Subtract => "-", Multiply => "*", Divide => "/", Modulo => "%",
+            Equal => "==", NotEqual => "!=", Greater => ">", GreaterEqual => ">=",
+            Less => "<", LessEqual => "<=",
+        };
+        write!(f, "{}", text)
+    }
+}
