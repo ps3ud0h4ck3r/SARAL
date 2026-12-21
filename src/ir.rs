@@ -177,9 +177,16 @@ impl std::fmt::Display for Instruction {
                         .join(", ")
                 )
             }
-            Instruction::DrawCircle { radius } => write!(f, "DRAW CIRCLE {}", radius),
-            Instruction::DrawRectangle { width, height } => {
-                write!(f, "DRAW RECTANGLE {} {}", width, height)
+            Instruction::DrawCircle { radius, x, y } => {
+                write!(f, "DRAW CIRCLE {} AT {} {}", radius, x, y)
+            }
+            Instruction::DrawRectangle {
+                width,
+                height,
+                x,
+                y,
+            } => {
+                write!(f, "DRAW RECTANGLE {} {} AT {} {}", width, height, x, y)
             }
             Instruction::Return => write!(f, "RETURN"),
         }
