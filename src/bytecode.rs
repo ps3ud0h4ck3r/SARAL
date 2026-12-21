@@ -115,7 +115,7 @@ pub fn compile(ir: &IrProgram) -> Result<Program, String> {
                     arguments: arguments.clone(),
                     parameters: parameters.clone(),
                 }
-            },
+            }
             Instruction::Return => InstructionCode::Return,
             Instruction::Label(_) => continue,
         };
@@ -149,12 +149,18 @@ impl std::fmt::Display for InstructionCode {
             InstructionCode::JumpIfFalse { condition, target } => {
                 write!(f, "JUMP_IF_FALSE {} {}", condition, target)
             }
-            InstructionCode::Call { target, arguments, .. } => {
+            InstructionCode::Call {
+                target, arguments, ..
+            } => {
                 write!(
                     f,
                     "CALL {}({})",
                     target,
-                    arguments.iter().map(|a| a.to_string()).collect::<Vec<_>>().join(", ")
+                    arguments
+                        .iter()
+                        .map(|a| a.to_string())
+                        .collect::<Vec<_>>()
+                        .join(", ")
                 )
             }
             InstructionCode::Return => write!(f, "RETURN"),
