@@ -55,22 +55,21 @@ impl<'a> Parser<'a> {
                     Token::Identifier(name) => name.clone(),
                     _ => return Err("Expected a function name after CALL".into()),
                 };
-                Ok(Statement::Call {
-                    name,
-                    arguments: Vec::new(),
-                })
+                let arguments = self.parse_call_arguments()?;
+                Ok(Statement::Call { name, arguments })
             }
             Token::Function => {
                 let name = match self.advance() {
                     Token::Identifier(name) => name.clone(),
                     _ => return Err("Expected a function name after FUNCTION".into()),
                 };
+                let parameters = self.parse_parameter_list()?;
                 self.expect_colon_and_block("FUNCTION")?;
                 let body = self.parse_statements(false)?;
                 self.consume(&Token::Dedent, "Expected an indented block after FUNCTION")?;
                 Ok(Statement::Function {
                     name,
-                    parameters: Vec::new(),
+                    parameters,
                     body,
                 })
             }
@@ -103,6 +102,49 @@ impl<'a> Parser<'a> {
             }
             token => Err(format!("Unexpected token: {:?}", token)),
         }
+    }
+
+    fn parse_parameter_list(&mut self) -> Result<Vec<String>, String> {
+        if !self.match_token(&Token::LeftParen) {
+            return Ok(Vec::new());
+        }
+
+        let mut parameters = Vec::new();
+        if self.match_token(&Token::RightParen) {
+            return Ok(parameters);
+        }
+
+        loop {
+            match self.advance() {
+                Token::Identifier(name) => parameters.push(name.clone()),
+                _ => return Err("Expected a parameter name".into()),
+            }
+            if self.match_token(&Token::RightParen) {
+                break;
+            }
+            self.consume(&Token::Comma, "Expected ',' between parameters")?;
+        }
+        Ok(parameters)
+    }
+
+    fn parse_call_arguments(&mut self) -> Result<Vec<Expr>, String> {
+        if !self.match_token(&Token::LeftParen) {
+            return Ok(Vec::new());
+        }
+
+        let mut arguments = Vec::new();
+        if self.match_token(&Token::RightParen) {
+            return Ok(arguments);
+        }
+
+        loop {
+            arguments.push(self.parse_expression(0)?);
+            if self.match_token(&Token::RightParen) {
+                break;
+            }
+            self.consume(&Token::Comma, "Expected ',' between arguments")?;
+        }
+        Ok(arguments)
     }
 
     fn expect_colon_and_block(&mut self, keyword: &str) -> Result<(), String> {
