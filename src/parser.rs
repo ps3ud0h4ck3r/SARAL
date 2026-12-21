@@ -50,6 +50,17 @@ impl<'a> Parser<'a> {
             }
             Token::Ask => Ok(Statement::Ask(self.parse_expression(0)?)),
             Token::Calculate => Ok(Statement::Calculate(self.parse_expression(0)?)),
+            Token::Draw => match self.advance() {
+                Token::Circle => Ok(Statement::DrawCircle {
+                    radius: self.parse_expression(0)?,
+                }),
+                Token::Rectangle => {
+                    let width = self.parse_expression(0)?;
+                    let height = self.parse_expression(0)?;
+                    Ok(Statement::DrawRectangle { width, height })
+                }
+                token => Err(format!("Expected CIRCLE or RECTANGLE after DRAW, found {:?}", token)),
+            },
             Token::Call => {
                 let name = match self.advance() {
                     Token::Identifier(name) => name.clone(),
