@@ -49,10 +49,14 @@ pub enum InstructionCode {
     },
     DrawCircle {
         radius: Operand,
+        x: Operand,
+        y: Operand,
     },
     DrawRectangle {
         width: Operand,
         height: Operand,
+        x: Operand,
+        y: Operand,
     },
     Return,
 }
@@ -156,12 +160,21 @@ pub fn compile(ir: &IrProgram) -> Result<Program, String> {
                     parameters: parameters.clone(),
                 }
             }
-            Instruction::DrawCircle { radius } => InstructionCode::DrawCircle {
+            Instruction::DrawCircle { radius, x, y } => InstructionCode::DrawCircle {
                 radius: radius.clone(),
+                x: x.clone(),
+                y: y.clone(),
             },
-            Instruction::DrawRectangle { width, height } => InstructionCode::DrawRectangle {
+            Instruction::DrawRectangle {
+                width,
+                height,
+                x,
+                y,
+            } => InstructionCode::DrawRectangle {
                 width: width.clone(),
                 height: height.clone(),
+                x: x.clone(),
+                y: y.clone(),
             },
             Instruction::Return => InstructionCode::Return,
             Instruction::Label(_) => continue,
@@ -235,9 +248,16 @@ impl std::fmt::Display for InstructionCode {
                         .join(", ")
                 )
             }
-            InstructionCode::DrawCircle { radius } => write!(f, "DRAW CIRCLE {}", radius),
-            InstructionCode::DrawRectangle { width, height } => {
-                write!(f, "DRAW RECTANGLE {} {}", width, height)
+            InstructionCode::DrawCircle { radius, x, y } => {
+                write!(f, "DRAW CIRCLE {} AT {} {}", radius, x, y)
+            }
+            InstructionCode::DrawRectangle {
+                width,
+                height,
+                x,
+                y,
+            } => {
+                write!(f, "DRAW RECTANGLE {} {} AT {} {}", width, height, x, y)
             }
             InstructionCode::Return => write!(f, "RETURN"),
         }
