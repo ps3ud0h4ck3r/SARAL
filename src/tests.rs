@@ -471,3 +471,51 @@ fn parses_bot_conditions_and_multiple_replies() {
     assert!(ir.instructions.iter().filter(|i| matches!(i, ir::Instruction::Reply(_))).count() == 2);
     bytecode::compile(&ir).expect("conditional bot should compile");
 }
+
+
+#[test]
+fn parses_and_compiles_phase10_math() {
+    let source = r#"SET x = 2
+CALCULATE 2 + 3 * 4
+CALCULATE (2 + 3) * 4
+CALCULATE 2 ^ 3
+CALCULATE SQRT(81)
+CALCULATE SIN(PI() / 2)
+CALCULATE MEAN([10, 20, 30])
+CALCULATE AREA_CIRCLE(5)
+"#;
+    let ast = parser::parse(&lexer::lex(source)).expect("math should parse");
+    let ir = lower::lower(&ast);
+    assert!(ir.instructions.iter().any(|i| matches!(i, ir::Instruction::MathCall { name, .. } if name == "SQRT")));
+    assert!(ir.instructions.iter().any(|i| matches!(i, ir::Instruction::MathCall { name, .. } if name == "MEAN")));
+    assert!(ir.instructions.iter().any(|i| matches!(i, ir::Instruction::Binary { operator: crate::ast::BinaryOperator::Power, .. })));
+    bytecode::compile(&ir).expect("math should compile");
+}
+
+#[test]
+fn parses_and_compiles_phase10_solve_and_graph() {
+    let source = r#"SOLVE 2 * x + 5 = 17
+GRAPH [0, 1, 2, 3] [0, 1, 4, 9]
+"#;
+    let ast = parser::parse(&lexer::lex(source)).expect("solve and graph should parse");
+    assert!(matches!(ast.statements[0], crate::ast::Statement::Solve { .. }));
+    let ir = lower::lower(&ast);
+    assert!(ir.instructions.iter().any(|i| matches!(i, ir::Instruction::Solve { variable, .. } if variable == "x")));
+    assert!(ir.instructions.iter().any(|i| matches!(i, ir::Instruction::Graph { .. })));
+    bytecode::compile(&ir).expect("solve and graph should compile");
+}
+
+#[test]
+fn parses_variable_equation() {
+    let ast = parser::parse(&lexer::lex("SOLVE 3 * x + 2 = x + 10\n")).expect("equation should parse");
+    match &ast.statements[0] {
+        crate::ast::Statement::Solve { variable, a, b, c, d } => {
+            assert_eq!(variable, "x");
+            assert!((*a - 3.0).abs() < 1e-9);
+            assert!((*b - 2.0).abs() < 1e-9);
+            assert!((*c - 1.0).abs() < 1e-9);
+            assert!((*d - 10.0).abs() < 1e-9);
+        }
+        _ => panic!("expected SOLVE"),
+    }
+}
