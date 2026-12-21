@@ -45,9 +45,11 @@ pub enum Instruction {
     Label(usize),
     FunctionStart {
         name: String,
+        parameters: Vec<String>,
     },
     Call {
         name: String,
+        arguments: Vec<Operand>,
     },
     Return,
 }
@@ -102,8 +104,12 @@ impl std::fmt::Display for Instruction {
                 write!(f, "JUMP_IF_FALSE {} L{}", condition, target)
             }
             Instruction::Label(label) => write!(f, "L{}:", label),
-            Instruction::FunctionStart { name } => write!(f, "FUNCTION {}:", name),
-            Instruction::Call { name } => write!(f, "CALL {}", name),
+            Instruction::FunctionStart { name, parameters } => {
+                write!(f, "FUNCTION {}({}):", name, parameters.join(", "))
+            }
+            Instruction::Call { name, arguments } => {
+                write!(f, "CALL {}({})", name, arguments.iter().map(|a| a.to_string()).collect::<Vec<_>>().join(", "))
+            }
             Instruction::Return => write!(f, "RETURN"),
         }
     }
