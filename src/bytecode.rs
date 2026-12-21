@@ -29,6 +29,8 @@ pub enum InstructionCode {
         condition: Operand,
         target: usize,
     },
+    Call { target: usize },
+    Return,
 }
 
 #[derive(Debug, Clone, PartialEq, Default)]
@@ -38,11 +40,15 @@ pub struct Program {
 
 pub fn compile(ir: &IrProgram) -> Result<Program, String> {
     let mut labels = std::collections::HashMap::new();
+    let mut functions = std::collections::HashMap::new();
     let mut pc = 0usize;
 
     for instruction in &ir.instructions {
         if let Instruction::Label(label) = instruction {
             labels.insert(*label, pc);
+        } else if let Instruction::FunctionStart { name } = instruction {
+            functions.insert(name.clone(), pc + 1);
+            pc += 1;
         } else {
             pc += 1;
         }
@@ -87,7 +93,13 @@ pub fn compile(ir: &IrProgram) -> Result<Program, String> {
                     .get(target)
                     .ok_or_else(|| format!("Unknown IR label L{}", target))?,
             },
-            Instruction::Label(_) => continue,
+            Instruction::FunctionStart { .. } => continue,
+            Instruction::Call { name } => InstructionCode::Call {
+                target: *functions
+                    .get(name)
+                    .ok_or_else(|| format!("Unknown function '{}'", name))?,
+            },
+            Instruction::Return => InstructionCode::Return,
         };
 
         instructions.push(bytecode);
@@ -119,6 +131,8 @@ impl std::fmt::Display for InstructionCode {
             InstructionCode::JumpIfFalse { condition, target } => {
                 write!(f, "JUMP_IF_FALSE {} {}", condition, target)
             }
+            InstructionCode::Call { target } => write!(f, "CALL {}", target),
+            InstructionCode::Return => write!(f, "RETURN"),
         }
     }
 }
