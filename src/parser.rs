@@ -55,6 +55,22 @@ impl<'a> Parser<'a> {
                 Ok(Statement::ClearScreen)
             }
             Token::Wait => Ok(Statement::Wait(self.parse_expression(0)?)),
+            Token::Sprite => {
+                let name = match self.advance() { Token::Identifier(name) => name.clone(), _ => return Err("Expected a sprite name after SPRITE".into()) };
+                let path = self.parse_expression(0)?;
+                Ok(Statement::Sprite { name, path })
+            }
+            Token::Background => Ok(Statement::Background { path: self.parse_expression(0)? }),
+            Token::Sound => Ok(Statement::Sound { path: self.parse_expression(0)? }),
+            Token::Music => Ok(Statement::Music { path: self.parse_expression(0)? }),
+            Token::Stop => { self.consume(&Token::Music, "Expected MUSIC after STOP")?; Ok(Statement::StopMusic) }
+            Token::Scene => {
+                let name = match self.advance() { Token::Identifier(name) => name.clone(), _ => return Err("Expected a scene name after SCENE".into()) };
+                self.expect_colon_and_block("SCENE")?;
+                let body = self.parse_statements(false)?;
+                self.consume(&Token::Dedent, "Expected an indented block after SCENE")?;
+                Ok(Statement::Scene { name, body })
+            }
             Token::Draw => match self.advance() {
                 Token::Circle => {
                     let radius = self.parse_expression(0)?;
