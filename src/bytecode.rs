@@ -21,6 +21,10 @@ pub enum InstructionCode {
         destination: usize,
         items: Vec<Operand>,
     },
+    KeyPressed {
+        destination: usize,
+        key: Operand,
+    },
     Index {
         destination: usize,
         collection: Operand,
@@ -110,6 +114,10 @@ pub fn compile(ir: &IrProgram) -> Result<Program, String> {
             Instruction::MakeList { destination, items } => InstructionCode::MakeList {
                 destination: *destination,
                 items: items.clone(),
+            },
+            Instruction::KeyPressed { destination, key } => InstructionCode::KeyPressed {
+                destination: *destination,
+                key: key.clone(),
             },
             Instruction::Index {
                 destination,
@@ -205,6 +213,9 @@ impl std::fmt::Display for InstructionCode {
                 operator,
                 right,
             } => write!(f, "%{} = {} {} {}", destination, left, operator, right),
+            InstructionCode::KeyPressed { destination, key } => {
+                write!(f, "%{} = KEY PRESSED {}", destination, key)
+            }
             InstructionCode::MakeList { destination, items } => {
                 write!(
                     f,
