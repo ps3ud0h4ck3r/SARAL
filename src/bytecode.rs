@@ -31,6 +31,8 @@ pub enum InstructionCode {
     },
     Call {
         target: usize,
+        arguments: Vec<Operand>,
+        parameters: Vec<String>,
     },
     Return,
 }
@@ -48,8 +50,8 @@ pub fn compile(ir: &IrProgram) -> Result<Program, String> {
     for instruction in &ir.instructions {
         if let Instruction::Label(label) = instruction {
             labels.insert(*label, pc);
-        } else if let Instruction::FunctionStart { name } = instruction {
-            functions.insert(name.clone(), pc + 1);
+        } else if let Instruction::FunctionStart { name, parameters } = instruction {
+            functions.insert(name.clone(), (pc + 1, parameters.clone()));
             pc += 1;
         } else {
             pc += 1;
@@ -96,10 +98,23 @@ pub fn compile(ir: &IrProgram) -> Result<Program, String> {
                     .ok_or_else(|| format!("Unknown IR label L{}", target))?,
             },
             Instruction::FunctionStart { .. } => continue,
-            Instruction::Call { name } => InstructionCode::Call {
-                target: *functions
+            Instruction::Call { name, arguments } => {
+                let (target, parameters) = functions
                     .get(name)
-                    .ok_or_else(|| format!("Unknown function '{}'", name))?,
+                    .ok_or_else(|| format!("Unknown function '{}'", name))?;
+                if arguments.len() != parameters.len() {
+                    return Err(format!(
+                        "Function '{}' expects {} argument(s), got {}",
+                        name,
+                        parameters.len(),
+                        arguments.len()
+                    ));
+                }
+                InstructionCode::Call {
+                    target: *target,
+                    arguments: arguments.clone(),
+                    parameters: parameters.clone(),
+                }
             },
             Instruction::Return => InstructionCode::Return,
             Instruction::Label(_) => continue,
@@ -134,7 +149,14 @@ impl std::fmt::Display for InstructionCode {
             InstructionCode::JumpIfFalse { condition, target } => {
                 write!(f, "JUMP_IF_FALSE {} {}", condition, target)
             }
-            InstructionCode::Call { target } => write!(f, "CALL {}", target),
+            InstructionCode::Call { target, arguments, .. } => {
+                write!(
+                    f,
+                    "CALL {}({})",
+                    target,
+                    arguments.iter().map(|a| a.to_string()).collect::<Vec<_>>().join(", ")
+                )
+            }
             InstructionCode::Return => write!(f, "RETURN"),
         }
     }
