@@ -102,6 +102,7 @@ pub fn compile(ir: &IrProgram) -> Result<Program, String> {
                     .ok_or_else(|| format!("Unknown function '{}'", name))?,
             },
             Instruction::Return => InstructionCode::Return,
+            Instruction::Label(_) => continue,
         };
 
         instructions.push(bytecode);
