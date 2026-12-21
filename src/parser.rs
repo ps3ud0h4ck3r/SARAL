@@ -580,7 +580,7 @@ fn linear_form(expr: &Expr) -> Result<(String, f64, f64), String> {
                     }
                     Ok((l.0, l.1 / r.2, l.2 / r.2))
                 }
-                BinaryOperator::Subtract | BinaryOperator::Power | BinaryOperator::Modulo
+                BinaryOperator::Power | BinaryOperator::Modulo
                 | BinaryOperator::Equal | BinaryOperator::NotEqual
                 | BinaryOperator::Greater | BinaryOperator::GreaterEqual
                 | BinaryOperator::Less | BinaryOperator::LessEqual => {
