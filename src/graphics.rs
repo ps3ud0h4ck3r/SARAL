@@ -1,6 +1,8 @@
 use minifb::{Key, Window, WindowOptions};
 use std::thread;
 use std::time::Duration;
+use std::collections::HashMap;
+use image::GenericImageView;
 
 pub const WIDTH: usize = 800;
 pub const HEIGHT: usize = 600;
@@ -22,6 +24,15 @@ pub enum Command {
 pub struct Runtime {
     window: Window,
     buffer: Vec<u32>,
+    sprites: HashMap<String, SpriteAsset>,
+    background: Option<SpriteAsset>,
+}
+
+#[derive(Clone)]
+pub struct SpriteAsset {
+    width: usize,
+    height: usize,
+    pixels: Vec<u32>,
 }
 
 impl Runtime {
@@ -31,11 +42,30 @@ impl Runtime {
         Ok(Self {
             window,
             buffer: vec![0u32; WIDTH * HEIGHT],
+            sprites: HashMap::new(),
+            background: None,
         })
     }
 
     pub fn clear(&mut self) {
-        self.buffer.fill(0);
+        if let Some(bg) = &self.background { blit(&mut self.buffer, bg, WIDTH / 2, HEIGHT / 2); }
+        else { self.buffer.fill(0); }
+    }
+
+    pub fn load_sprite(&mut self, name: &str, path: &str) -> Result<(), String> {
+        self.sprites.insert(name.to_string(), load_image(path)?);
+        Ok(())
+    }
+
+    pub fn set_background(&mut self, path: &str) -> Result<(), String> {
+        self.background = Some(load_image(path)?);
+        Ok(())
+    }
+
+    pub fn draw_sprite(&mut self, name: &str, x: usize, y: usize) -> Result<(), String> {
+        let asset = self.sprites.get(name).ok_or_else(|| format!("Unknown sprite '{}'", name))?;
+        blit(&mut self.buffer, asset, x, y);
+        Ok(())
     }
 
     pub fn draw(&mut self, command: Command) {
@@ -156,4 +186,16 @@ fn draw_rectangle(buffer: &mut [u32], width: usize, height: usize, x: usize, y: 
             buffer[py * WIDTH + px] = 0x0066FF;
         }
     }
+}
+
+fn load_image(path: &str) -> Result<SpriteAsset, String> {
+    let image = image::open(path).map_err(|e| format!("Could not load image '{}': {}", path, e))?.to_rgba8();
+    let (w,h) = image.dimensions();
+    let pixels = image.pixels().map(|p| { let [r,g,b,a] = p.0; ((a as u32)<<24)|((r as u32)<<16)|((g as u32)<<8)|b as u32 }).collect();
+    Ok(SpriteAsset { width:w as usize, height:h as usize, pixels })
+}
+
+fn blit(buffer: &mut [u32], asset: &SpriteAsset, cx: usize, cy: usize) {
+    let left=cx.saturating_sub(asset.width/2); let top=cy.saturating_sub(asset.height/2);
+    for sy in 0..asset.height { let dy=top+sy; if dy>=HEIGHT {continue;} for sx in 0..asset.width { let dx=left+sx; if dx>=WIDTH {continue;} let p=asset.pixels[sy*asset.width+sx]; if (p>>24)&255 != 0 { buffer[dy*WIDTH+dx]=p; } } }
 }
