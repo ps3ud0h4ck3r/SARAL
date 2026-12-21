@@ -82,6 +82,11 @@ pub enum Instruction {
         x: Operand,
         y: Operand,
     },
+    GameStart { name: Operand },
+    CreatePlayer { name: String },
+    CreateObject { name: String },
+    Position { name: String, x: Operand, y: Operand },
+    Move { name: String, x: Operand, y: Operand },
     Return,
 }
 
@@ -199,6 +204,11 @@ impl std::fmt::Display for Instruction {
             } => {
                 write!(f, "DRAW RECTANGLE {} {} AT {} {}", width, height, x, y)
             }
+            Instruction::GameStart { name } => write!(f, "GAME {}", name),
+            Instruction::CreatePlayer { name } => write!(f, "PLAYER {}", name),
+            Instruction::CreateObject { name } => write!(f, "OBJECT {}", name),
+            Instruction::Position { name, x, y } => write!(f, "POSITION {} AT {} {}", name, x, y),
+            Instruction::Move { name, x, y } => write!(f, "MOVE {} TO {} {}", name, x, y),
             Instruction::Return => write!(f, "RETURN"),
         }
     }
