@@ -30,6 +30,8 @@ pub enum Token {
     LessEqual,
     Colon,
     Comma,
+    LeftParen,
+    RightParen,
     Newline,
     Indent,
     Dedent,
@@ -103,6 +105,14 @@ fn lex_line(line: &str, tokens: &mut Vec<Token>) {
             }
             ',' => {
                 tokens.push(Token::Comma);
+                i += 1;
+            }
+            '(' => {
+                tokens.push(Token::LeftParen);
+                i += 1;
+            }
+            ')' => {
+                tokens.push(Token::RightParen);
                 i += 1;
             }
             '+' => {
