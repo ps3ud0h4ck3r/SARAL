@@ -106,6 +106,10 @@ pub enum InstructionCode {
     QuizRandomize,
     Flashcard { front: Operand, back: Operand },
     LessonStart { name: Operand },
+    BotStart { name: Operand },
+    UserSaysHandler { id: usize, phrase: Operand },
+    Reply(Operand),
+    Remember { name: String, value: Operand },
     Return,
 }
 
@@ -280,6 +284,10 @@ pub fn compile(ir: &IrProgram) -> Result<Program, String> {
             Instruction::QuizRandomize => InstructionCode::QuizRandomize,
             Instruction::Flashcard { front, back } => InstructionCode::Flashcard { front: front.clone(), back: back.clone() },
             Instruction::LessonStart { name } => InstructionCode::LessonStart { name: name.clone() },
+            Instruction::BotStart { name } => InstructionCode::BotStart { name: name.clone() },
+            Instruction::UserSaysHandler { id, phrase } => InstructionCode::UserSaysHandler { id: *id, phrase: phrase.clone() },
+            Instruction::Reply(value) => InstructionCode::Reply(value.clone()),
+            Instruction::Remember { name, value } => InstructionCode::Remember { name: name.clone(), value: value.clone() },
             Instruction::Return => InstructionCode::Return,
             Instruction::Label(_) => continue,
         };
