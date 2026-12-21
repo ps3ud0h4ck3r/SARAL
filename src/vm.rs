@@ -3,7 +3,6 @@ use std::io::{self, Write};
 
 use crate::ast::BinaryOperator;
 use crate::bytecode::{InstructionCode, Program};
-use crate::graphics::Command;
 use crate::ir::Value;
 
 pub fn run(program: &Program) -> Result<(), String> {
@@ -29,7 +28,7 @@ struct Vm {
 impl Vm {
     fn execute(&mut self, program: &Program) -> Result<(), String> {
         let mut pc = 0usize;
-        let mut graphics = Vec::new();
+        let mut graphics: Option<crate::graphics::Runtime> = None;
 
         while pc < program.instructions.len() {
             match &program.instructions[pc] {
@@ -139,6 +138,25 @@ impl Vm {
                     });
                     pc = *target;
                 }
+                InstructionCode::ClearScreen => {
+                    if graphics.is_none() {
+                        graphics = Some(crate::graphics::Runtime::new()?);
+                    }
+                    graphics.as_mut().unwrap().clear();
+                    pc += 1;
+                }
+                InstructionCode::Wait(value) => {
+                    let milliseconds = match self.resolve(value)? {
+                        Value::Number(value) if value >= 0.0 => value as u64,
+                        Value::Number(_) => return Err("WAIT duration cannot be negative".into()),
+                        _ => return Err("WAIT duration must be a number".into()),
+                    };
+                    if graphics.is_none() {
+                        graphics = Some(crate::graphics::Runtime::new()?);
+                    }
+                    graphics.as_mut().unwrap().wait(milliseconds)?;
+                    pc += 1;
+                }
                 InstructionCode::DrawCircle { radius, x, y } => {
                     let radius = self.resolve(radius)?;
                     let x = self.resolve(x)?;
@@ -149,7 +167,13 @@ impl Vm {
                         _ => return Err("CIRCLE radius must be a number".into()),
                     };
                     let (x, y) = point(x, y)?;
-                    graphics.push(Command::Circle { radius, x, y });
+                    if graphics.is_none() {
+                        graphics = Some(crate::graphics::Runtime::new()?);
+                    }
+                    graphics
+                        .as_mut()
+                        .unwrap()
+                        .draw(crate::graphics::Command::Circle { radius, x, y });
                     pc += 1;
                 }
                 InstructionCode::DrawRectangle {
@@ -172,7 +196,10 @@ impl Vm {
                         _ => return Err("RECTANGLE size must use numbers".into()),
                     };
                     let (x, y) = point(x, y)?;
-                    graphics.push(Command::Rectangle {
+                    if graphics.is_none() {
+                        graphics = Some(crate::graphics::Runtime::new()?);
+                    }
+                    graphics.as_mut().unwrap().draw(crate::graphics::Command::Rectangle {
                         width,
                         height,
                         x,
@@ -207,7 +234,9 @@ impl Vm {
             }
         }
 
-        crate::graphics::show(&graphics)?;
+        if let Some(runtime) = graphics {
+            runtime.finish()?;
+        }
         Ok(())
     }
 
