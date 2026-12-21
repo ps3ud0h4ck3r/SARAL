@@ -22,6 +22,8 @@ pub enum Token {
     Clear,
     Screen,
     Wait,
+    Key,
+    Pressed,
     Identifier(String),
     Number(f64),
     String(String),
@@ -233,6 +235,8 @@ fn lex_line(line: &str, tokens: &mut Vec<Token>) {
                     "CLEAR" => Token::Clear,
                     "SCREEN" => Token::Screen,
                     "WAIT" => Token::Wait,
+                    "KEY" => Token::Key,
+                    "PRESSED" => Token::Pressed,
                     _ => Token::Identifier(word),
                 });
             }
