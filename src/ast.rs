@@ -63,6 +63,8 @@ pub enum Statement {
         collection: Expr,
         body: Vec<Statement>,
     },
+    ClearScreen,
+    Wait(Expr),
     DrawCircle {
         radius: Expr,
         x: Expr,
