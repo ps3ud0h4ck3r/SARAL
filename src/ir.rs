@@ -16,13 +16,32 @@ pub enum Operand {
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum Instruction {
-    Load { destination: usize, value: Operand },
-    Store { name: String, value: Operand },
-    Binary { destination: usize, left: Operand, operator: BinaryOperator, right: Operand },
+    Load {
+        destination: usize,
+        value: Operand,
+    },
+    Store {
+        name: String,
+        value: Operand,
+    },
+    Binary {
+        destination: usize,
+        left: Operand,
+        operator: BinaryOperator,
+        right: Operand,
+    },
     Print(Operand),
-    Input { prompt: Operand, target: String },
-    Jump { target: usize },
-    JumpIfFalse { condition: Operand, target: usize },
+    Input {
+        prompt: Operand,
+        target: String,
+    },
+    Jump {
+        target: usize,
+    },
+    JumpIfFalse {
+        condition: Operand,
+        target: usize,
+    },
     Label(usize),
 }
 
@@ -46,7 +65,7 @@ impl std::fmt::Display for Operand {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             Operand::Constant(value) => write!(f, "{}", value),
-            Operand::Variable(name) => write!(f, "{}{}", "$", name),
+            Operand::Variable(name) => write!(f, "$" .to_string() + name),
             Operand::Temporary(id) => write!(f, "%{}", id),
         }
     }
@@ -55,13 +74,26 @@ impl std::fmt::Display for Operand {
 impl std::fmt::Display for Instruction {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            Instruction::Load { destination, value } => write!(f, "%{} = LOAD {}", destination, value),
-            Instruction::Store { name, value } => write!(f, "STORE {} <- {}", name, value),
-            Instruction::Binary { destination, left, operator, right } => write!(f, "%{} = {} {} {}", destination, left, operator, right),
+            Instruction::Load { destination, value } => {
+                write!(f, "%{} = LOAD {}", destination, value)
+            }
+            Instruction::Store { name, value } => {
+                write!(f, "STORE {} <- {}", name, value)
+            }
+            Instruction::Binary {
+                destination,
+                left,
+                operator,
+                right,
+            } => write!(f, "%{} = {} {} {}", destination, left, operator, right),
             Instruction::Print(value) => write!(f, "PRINT {}", value),
-            Instruction::Input { prompt, target } => write!(f, "INPUT {} -> {}", prompt, target),
+            Instruction::Input { prompt, target } => {
+                write!(f, "INPUT {} -> {}", prompt, target)
+            }
             Instruction::Jump { target } => write!(f, "JUMP L{}", target),
-            Instruction::JumpIfFalse { condition, target } => write!(f, "JUMP_IF_FALSE {} L{}", condition, target),
+            Instruction::JumpIfFalse { condition, target } => {
+                write!(f, "JUMP_IF_FALSE {} L{}", condition, target)
+            }
             Instruction::Label(label) => write!(f, "L{}:", label),
         }
     }
@@ -70,11 +102,21 @@ impl std::fmt::Display for Instruction {
 impl std::fmt::Display for BinaryOperator {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         use BinaryOperator::*;
+
         let text = match self {
-            Add => "+", Subtract => "-", Multiply => "*", Divide => "/", Modulo => "%",
-            Equal => "==", NotEqual => "!=", Greater => ">", GreaterEqual => ">=",
-            Less => "<", LessEqual => "<=",
+            Add => "+",
+            Subtract => "-",
+            Multiply => "*",
+            Divide => "/",
+            Modulo => "%",
+            Equal => "==",
+            NotEqual => "!=",
+            Greater => ">",
+            GreaterEqual => ">=",
+            Less => "<",
+            LessEqual => "<=",
         };
+
         write!(f, "{}", text)
     }
 }
