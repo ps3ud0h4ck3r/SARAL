@@ -64,6 +64,42 @@ impl<'a> Parser<'a> {
             Token::Sound => Ok(Statement::Sound { path: self.parse_expression(0)? }),
             Token::Music => Ok(Statement::Music { path: self.parse_expression(0)? }),
             Token::Stop => { self.consume(&Token::Music, "Expected MUSIC after STOP")?; Ok(Statement::StopMusic) }
+            Token::Quiz => {
+                let name = self.parse_expression(0)?;
+                self.expect_colon_and_block("QUIZ")?;
+                let body = self.parse_statements(false)?;
+                self.consume(&Token::Dedent, "Expected an indented block after QUIZ")?;
+                Ok(Statement::Quiz { name, body })
+            }
+            Token::Question => Ok(Statement::Question(self.parse_expression(0)?)),
+            Token::Options => {
+                self.expect_colon_and_block("OPTIONS")?;
+                let mut options = Vec::new();
+                while !self.check(&Token::Dedent) && !self.is_at_end() {
+                    self.skip_newlines();
+                    if self.check(&Token::Dedent) { break; }
+                    options.push(self.parse_expression(0)?);
+                    self.skip_newlines();
+                }
+                self.consume(&Token::Dedent, "Expected an indented block after OPTIONS")?;
+                Ok(Statement::Options(options))
+            }
+            Token::Answer => Ok(Statement::QuizAnswer(self.parse_expression(0)?)),
+            Token::Score => Ok(Statement::QuizScore(self.parse_expression(0)?)),
+            Token::Timer => Ok(Statement::QuizTimer(self.parse_expression(0)?)),
+            Token::Randomize => Ok(Statement::QuizRandomize),
+            Token::Flashcard => {
+                let front = self.parse_expression(0)?;
+                let back = self.parse_expression(0)?;
+                Ok(Statement::Flashcard { front, back })
+            }
+            Token::Lesson => {
+                let name = self.parse_expression(0)?;
+                self.expect_colon_and_block("LESSON")?;
+                let body = self.parse_statements(false)?;
+                self.consume(&Token::Dedent, "Expected an indented block after LESSON")?;
+                Ok(Statement::Lesson { name, body })
+            }
             Token::When => {
                 let event = match self.advance() {
                     Token::Start => Event::Start,
