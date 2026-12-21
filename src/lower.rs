@@ -352,7 +352,8 @@ impl Lowerer {
                 self.instructions.push(Instruction::Label(end));
             }
             Statement::Emit(event) => {
-                self.instructions.push(Instruction::Emit(self.lower_expr(event)));
+                let event = self.lower_expr(event);
+                self.instructions.push(Instruction::Emit(event));
             }
             Statement::If {
                 condition,
