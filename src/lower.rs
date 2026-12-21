@@ -242,7 +242,8 @@ impl Lowerer {
             Expr::List(items) => {
                 let items = items.iter().map(|item| self.lower_expr(item)).collect();
                 let destination = self.temp();
-                self.instructions.push(Instruction::MakeList { destination, items });
+                self.instructions
+                    .push(Instruction::MakeList { destination, items });
                 Operand::Temporary(destination)
             }
             Expr::Index { collection, index } => {
