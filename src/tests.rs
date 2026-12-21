@@ -373,3 +373,23 @@ fn parses_and_compiles_phase6_assets() {
     assert!(ir.instructions.iter().any(|i| matches!(i, ir::Instruction::SceneStart { .. })));
     bytecode::compile(&ir).expect("assets should compile");
 }
+
+
+#[test]
+fn parses_and_compiles_phase7_events() {
+    let source = "WHEN START:\n    SHOW \"started\"\n\nWHEN UPDATE:\n    SHOW \"tick\"\n\nWHEN KEY PRESSED \"SPACE\":\n    SHOW \"jump\"\n\nWHEN hero TOUCHES star:\n    SCORE 10\n\nWHEN CLICKED:\n    SHOW \"click\"\n\nWHEN TIMER 1000:\n    SHOW \"timer\"\n\nWHEN \"LEVEL_UP\":\n    SHOW \"custom\"\n\nEMIT \"LEVEL_UP\"\n";
+    let ast = parser::parse(&lexer::lex(source)).expect("events should parse");
+    let ir = lower::lower(&ast);
+    assert!(ir.instructions.iter().any(|i| matches!(i, ir::Instruction::EventStart { .. })));
+    assert!(ir.instructions.iter().any(|i| matches!(i, ir::Instruction::Emit(_))));
+    let bytecode = bytecode::compile(&ir).expect("events should compile");
+    assert!(bytecode.instructions.iter().any(|i| matches!(i, bytecode::InstructionCode::EventHandler { .. })));
+    assert!(bytecode.instructions.iter().any(|i| matches!(i, bytecode::InstructionCode::EventReturn)));
+}
+
+#[test]
+fn parses_custom_event_identifier() {
+    let source = "WHEN LEVEL_UP:\n    SHOW \"level up\"\n";
+    let ast = parser::parse(&lexer::lex(source)).expect("custom event should parse");
+    assert!(matches!(ast.statements[0], crate::ast::Statement::When { .. }));
+}
