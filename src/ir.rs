@@ -26,6 +26,7 @@ pub enum EventKind {
     Custom(String),
 }
 
+#[derive(Debug, Clone, PartialEq)]
 pub enum Instruction {
     Load {
         destination: usize,
