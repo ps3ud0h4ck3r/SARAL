@@ -31,7 +31,8 @@ pub fn lower(program: &AstProgram) -> Program {
                 name,
                 parameters,
                 body,
-            } = statement {
+            } = statement
+            {
                 lowerer.instructions.push(Instruction::FunctionStart {
                     name: name.clone(),
                     parameters: parameters.clone(),
