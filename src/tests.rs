@@ -1,4 +1,4 @@
-use crate::{bytecode, ir, lexer, lower, parser};
+use crate::{bytecode, diagnostics, ir, lexer, lower, parser};
 
 #[test]
 fn lexes_core_keywords() {
@@ -218,4 +218,26 @@ fn compiles_list_operations_to_bytecode() {
         .instructions
         .iter()
         .any(|i| matches!(i, bytecode::InstructionCode::Length { .. })));
+}
+
+#[test]
+fn diagnostics_catch_unclosed_string() {
+    let error = diagnostics::validate("SHOW \"Hello\n").expect_err("should reject unclosed string");
+    assert_eq!(error.line, 1);
+    assert!(error.message.contains("Unclosed string"));
+}
+
+#[test]
+fn diagnostics_catch_bad_indentation() {
+    let error = diagnostics::validate("IF TRUE:\n   SHOW \"x\"\n")
+        .expect_err("should reject invalid indentation");
+    assert_eq!(error.line, 2);
+    assert!(error.message.contains("multiples of 4"));
+}
+
+#[test]
+fn diagnostics_catch_unknown_character() {
+    let error = diagnostics::validate("SHOW @\n").expect_err("should reject unknown character");
+    assert_eq!(error.column, 6);
+    assert!(error.message.contains("Unknown character"));
 }
