@@ -105,6 +105,7 @@ impl Vm {
                     let mut input = String::new();
                     io::stdin().read_line(&mut input).map_err(|e| format!("Could not read input: {}", e))?;
                     let input = input.trim().to_string();
+                    self.variables.insert("ANSWER".into(), Value::String(input.clone()));
                     if input.eq_ignore_ascii_case("exit") {
                         break;
                     }
@@ -301,7 +302,20 @@ impl Vm {
                     });
                     pc = *target;
                 }
-                InstructionCode::EventHandler { .. } | InstructionCode::UserSaysHandler { .. } => { pc += 1; }
+                InstructionCode::EventHandler { .. } => { pc += 1; }
+                InstructionCode::UserSaysHandler { .. } => {
+                    let mut cursor = pc + 1;
+                    while cursor < program.instructions.len() {
+                        if matches!(program.instructions[cursor], InstructionCode::EventReturn) {
+                            pc = cursor + 1;
+                            break;
+                        }
+                        cursor += 1;
+                    }
+                    if cursor >= program.instructions.len() {
+                        return Err("Bot handler is missing EVENT RETURN".into());
+                    }
+                }
                 InstructionCode::BotStart { name } => {
                     let name = match self.resolve(name)? {
                         Value::String(v) => v,
