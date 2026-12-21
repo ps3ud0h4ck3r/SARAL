@@ -1,4 +1,4 @@
-use crate::ast::{Expr, Program as AstProgram, Statement};
+use crate::ast::{Event, Expr, Program as AstProgram, Statement};
 use crate::ir::{Instruction, Operand, Program, Value};
 
 pub fn lower(program: &AstProgram) -> Program {
@@ -6,6 +6,7 @@ pub fn lower(program: &AstProgram) -> Program {
         instructions: Vec::new(),
         next_temp: 0,
         next_label: 0,
+        next_event: 0,
     };
 
     let has_functions = program
@@ -55,6 +56,7 @@ struct Lowerer {
     instructions: Vec<Instruction>,
     next_temp: usize,
     next_label: usize,
+    next_event: usize,
 }
 
 impl Lowerer {
@@ -288,6 +290,30 @@ impl Lowerer {
                 for statement in body { self.lower_statement(statement); }
             }
             Statement::Function { .. } => {}
+            Statement::When { event, body } => {
+                let id = self.next_event;
+                self.next_event += 1;
+                let end = self.label();
+                self.instructions.push(Instruction::Jump { target: end });
+                let kind = match event {
+                    Event::Start => crate::ir::EventKind::Start,
+                    Event::Update => crate::ir::EventKind::Update,
+                    Event::KeyPressed(key) => crate::ir::EventKind::KeyPressed(self.lower_expr(key)),
+                    Event::Touches { left, right } => crate::ir::EventKind::Touches { left: left.clone(), right: right.clone() },
+                    Event::Clicked => crate::ir::EventKind::Clicked,
+                    Event::Timer(interval) => crate::ir::EventKind::Timer(self.lower_expr(interval)),
+                    Event::Custom(name) => crate::ir::EventKind::Custom(name.clone()),
+                };
+                self.instructions.push(Instruction::EventStart { id, kind });
+                for statement in body {
+                    self.lower_statement(statement);
+                }
+                self.instructions.push(Instruction::Return);
+                self.instructions.push(Instruction::Label(end));
+            }
+            Statement::Emit(event) => {
+                self.instructions.push(Instruction::Emit(self.lower_expr(event)));
+            }
             Statement::If {
                 condition,
                 then_branch,
