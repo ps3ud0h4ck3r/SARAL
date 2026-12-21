@@ -8,8 +8,27 @@ pub fn lower(program: &AstProgram) -> Program {
         next_label: 0,
     };
 
+    let has_functions = program.statements.iter().any(|s| matches!(s, Statement::Function { .. }));
+    let end_functions = if has_functions { Some(lowerer.label()) } else { None };
+
     for statement in &program.statements {
-        lowerer.lower_statement(statement);
+        if !matches!(statement, Statement::Function { .. }) {
+            lowerer.lower_statement(statement);
+        }
+    }
+
+    if let Some(end) = end_functions {
+        lowerer.instructions.push(Instruction::Jump { target: end });
+        for statement in &program.statements {
+            if let Statement::Function { name, body, .. } = statement {
+                lowerer.instructions.push(Instruction::FunctionStart { name: name.clone() });
+                for statement in body {
+                    lowerer.lower_statement(statement);
+                }
+                lowerer.instructions.push(Instruction::Return);
+            }
+        }
+        lowerer.instructions.push(Instruction::Label(end));
     }
 
     Program {
@@ -98,6 +117,10 @@ impl Lowerer {
                 self.instructions.push(Instruction::Jump { target: start });
                 self.instructions.push(Instruction::Label(end));
             }
+            Statement::Call { name, .. } => {
+                self.instructions.push(Instruction::Call { name: name.clone() });
+            }
+            Statement::Function { .. } => {}
             Statement::If {
                 condition,
                 then_branch,
