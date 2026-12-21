@@ -65,10 +65,14 @@ pub enum Statement {
     },
     DrawCircle {
         radius: Expr,
+        x: Expr,
+        y: Expr,
     },
     DrawRectangle {
         width: Expr,
         height: Expr,
+        x: Expr,
+        y: Expr,
     },
 }
 
