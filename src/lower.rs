@@ -273,7 +273,8 @@ impl Lowerer {
             Expr::KeyPressed(key) => {
                 let key = self.lower_expr(key);
                 let destination = self.temp();
-                self.instructions.push(Instruction::KeyPressed { destination, key });
+                self.instructions
+                    .push(Instruction::KeyPressed { destination, key });
                 Operand::Temporary(destination)
             }
             Expr::List(items) => {
