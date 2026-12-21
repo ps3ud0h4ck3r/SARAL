@@ -114,6 +114,15 @@ pub enum Instruction {
     EventStart { id: usize, kind: EventKind },
     Emit(Operand),
     EventReturn,
+    QuizStart { name: Operand },
+    QuizQuestion { question: Operand },
+    QuizOptions { options: Vec<Operand> },
+    QuizAnswer { answer: Operand },
+    QuizScore { points: Operand },
+    QuizTimer { milliseconds: Operand },
+    QuizRandomize,
+    Flashcard { front: Operand, back: Operand },
+    LessonStart { name: Operand },
     Return,
 }
 
