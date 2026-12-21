@@ -96,14 +96,24 @@ fn lex_line(line: &str, tokens: &mut Vec<Token>) {
             }
             c if c.is_ascii_alphabetic() || c == '_' => {
                 let start = i;
-                while i < chars.len() && (chars[i].is_ascii_alphanumeric() || chars[i] == '_') { i += 1; }
+                while i < chars.len() && (chars[i].is_ascii_alphanumeric() || chars[i] == '_') {
+                    i += 1;
+                }
                 let word: String = chars[start..i].iter().collect();
                 tokens.push(match word.to_uppercase().as_str() {
-                    "SHOW" => Token::Show, "SET" => Token::Set, "ASK" => Token::Ask,
-                    "ANSWER" => Token::Answer, "CALCULATE" => Token::Calculate,
-                    "REPEAT" => Token::Repeat, "TIMES" => Token::Times,
-                    "IF" => Token::If, "ELSE" => Token::Else, "TRUE" => Token::True,
-                    "FALSE" => Token::False, "FUNCTION" => Token::Function, "CALL" => Token::Call,
+                    "SHOW" => Token::Show,
+                    "SET" => Token::Set,
+                    "ASK" => Token::Ask,
+                    "ANSWER" => Token::Answer,
+                    "CALCULATE" => Token::Calculate,
+                    "REPEAT" => Token::Repeat,
+                    "TIMES" => Token::Times,
+                    "IF" => Token::If,
+                    "ELSE" => Token::Else,
+                    "TRUE" => Token::True,
+                    "FALSE" => Token::False,
+                    "FUNCTION" => Token::Function,
+                    "CALL" => Token::Call,
                     _ => Token::Identifier(word),
                 });
             }
