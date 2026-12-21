@@ -30,6 +30,7 @@ pub enum BinaryOperator {
     Multiply,
     Divide,
     Modulo,
+    Power,
     Equal,
     NotEqual,
     Greater,
