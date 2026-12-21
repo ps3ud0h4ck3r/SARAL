@@ -241,3 +241,19 @@ fn diagnostics_catch_unknown_character() {
     assert_eq!(error.column, 6);
     assert!(error.message.contains("Unknown character"));
 }
+
+#[test]
+fn parses_and_compiles_drawing() {
+    let source = "DRAW CIRCLE 100\nDRAW RECTANGLE 200 120\n";
+    let ast = parser::parse(&lexer::lex(source)).expect("drawing should parse");
+    assert!(matches!(ast.statements[0], crate::ast::Statement::DrawCircle { .. }));
+    assert!(matches!(ast.statements[1], crate::ast::Statement::DrawRectangle { .. }));
+
+    let ir = lower::lower(&ast);
+    assert!(ir.instructions.iter().any(|i| matches!(i, ir::Instruction::DrawCircle { .. })));
+    assert!(ir.instructions.iter().any(|i| matches!(i, ir::Instruction::DrawRectangle { .. })));
+
+    let bytecode = bytecode::compile(&ir).expect("drawing should compile");
+    assert!(bytecode.instructions.iter().any(|i| matches!(i, bytecode::InstructionCode::DrawCircle { .. })));
+    assert!(bytecode.instructions.iter().any(|i| matches!(i, bytecode::InstructionCode::DrawRectangle { .. })));
+}
