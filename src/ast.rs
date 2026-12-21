@@ -30,6 +30,9 @@ pub enum BinaryOperator {
 pub enum Statement {
     Show(Expr),
     Set { name: String, value: Expr },
+    Ask(Expr),
+    Calculate(Expr),
+    Repeat { count: Expr, body: Vec<Statement> },
     If {
         condition: Expr,
         then_branch: Vec<Statement>,
