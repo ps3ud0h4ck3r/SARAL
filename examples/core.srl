@@ -29,3 +29,7 @@ SET students = ["Riya", "Aman", "Kabir"]
 
 FOR student IN students:
     SHOW "Student: " + student
+
+# Graphics
+DRAW CIRCLE 100
+DRAW RECTANGLE 240 140
