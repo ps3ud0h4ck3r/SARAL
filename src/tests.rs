@@ -246,8 +246,14 @@ fn diagnostics_catch_unknown_character() {
 fn parses_and_compiles_drawing() {
     let source = "DRAW CIRCLE 100\nDRAW RECTANGLE 200 120\n";
     let ast = parser::parse(&lexer::lex(source)).expect("drawing should parse");
-    assert!(matches!(ast.statements[0], crate::ast::Statement::DrawCircle { .. }));
-    assert!(matches!(ast.statements[1], crate::ast::Statement::DrawRectangle { .. }));
+    assert!(matches!(
+        ast.statements[0],
+        crate::ast::Statement::DrawCircle { .. }
+    ));
+    assert!(matches!(
+        ast.statements[1],
+        crate::ast::Statement::DrawRectangle { .. }
+    ));
 
     let ir = lower::lower(&ast);
     assert!(ir
