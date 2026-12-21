@@ -1,6 +1,9 @@
 mod ast;
 mod interpreter;
+mod ir;
+mod ir_runtime;
 mod lexer;
+mod lower;
 mod parser;
 
 #[cfg(test)]
@@ -11,9 +14,8 @@ use std::{env, fs, process};
 fn main() {
     let args: Vec<String> = env::args().collect();
 
-    if args.len() < 3 || args[1] != "run" {
-        eprintln!("SARAL 0.1.0");
-        eprintln!("Usage: saral run <file.srl>");
+    if args.len() < 3 {
+        print_usage();
         process::exit(1);
     }
 
@@ -34,8 +36,30 @@ fn main() {
         }
     };
 
-    if let Err(error) = interpreter::run(&program) {
-        eprintln!("Runtime error: {}", error);
-        process::exit(1);
+    match args[1].as_str() {
+        "run" => {
+            let ir = lower::lower(&program);
+            if let Err(error) = ir_runtime::run(&ir) {
+                eprintln!("Runtime error: {}", error);
+                process::exit(1);
+            }
+        }
+        "ir" => {
+            let ir = lower::lower(&program);
+            for (index, instruction) in ir.instructions.iter().enumerate() {
+                println!("{:04}  {}", index, instruction);
+            }
+        }
+        _ => {
+            print_usage();
+            process::exit(1);
+        }
     }
+}
+
+fn print_usage() {
+    eprintln!("SARAL 0.2.0");
+    eprintln!("Usage:");
+    eprintln!("  saral run <file.srl>    Run a SARAL program");
+    eprintln!("  saral ir <file.srl>     Show SARAL IR");
 }
