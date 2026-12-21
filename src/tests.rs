@@ -319,3 +319,18 @@ fn parses_and_compiles_keyboard_input() {
         .iter()
         .any(|i| matches!(i, bytecode::InstructionCode::KeyPressed { .. })));
 }
+
+
+#[test]
+fn parses_and_compiles_game_primitives() {
+    let source = "GAME \"Catch Star\":\n    PLAYER hero\n    OBJECT star\n    POSITION hero AT 100 200\n    MOVE star TO 300 250\n";
+    let ast = parser::parse(&lexer::lex(source)).expect("game should parse");
+    let ir = lower::lower(&ast);
+    assert!(ir.instructions.iter().any(|i| matches!(i, crate::ir::Instruction::GameStart { .. })));
+    assert!(ir.instructions.iter().any(|i| matches!(i, crate::ir::Instruction::CreatePlayer { .. })));
+    assert!(ir.instructions.iter().any(|i| matches!(i, crate::ir::Instruction::CreateObject { .. })));
+    assert!(ir.instructions.iter().any(|i| matches!(i, crate::ir::Instruction::Position { .. })));
+    assert!(ir.instructions.iter().any(|i| matches!(i, crate::ir::Instruction::Move { .. })));
+    let bytecode = bytecode::compile(&ir).expect("game should compile");
+    assert!(bytecode.instructions.iter().any(|i| matches!(i, bytecode::InstructionCode::Move { .. })));
+}
