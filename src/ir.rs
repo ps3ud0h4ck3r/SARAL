@@ -65,8 +65,13 @@ pub enum Instruction {
         name: String,
         arguments: Vec<Operand>,
     },
-    DrawCircle { radius: Operand },
-    DrawRectangle { width: Operand, height: Operand },
+    DrawCircle {
+        radius: Operand,
+    },
+    DrawRectangle {
+        width: Operand,
+        height: Operand,
+    },
     Return,
 }
 
