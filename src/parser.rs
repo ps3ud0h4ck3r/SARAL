@@ -59,7 +59,10 @@ impl<'a> Parser<'a> {
                     let height = self.parse_expression(0)?;
                     Ok(Statement::DrawRectangle { width, height })
                 }
-                token => Err(format!("Expected CIRCLE or RECTANGLE after DRAW, found {:?}", token)),
+                token => Err(format!(
+                    "Expected CIRCLE or RECTANGLE after DRAW, found {:?}",
+                    token
+                )),
             },
             Token::Call => {
                 let name = match self.advance() {
