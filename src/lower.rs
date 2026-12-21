@@ -2,11 +2,19 @@ use crate::ast::{Expr, Program as AstProgram, Statement};
 use crate::ir::{Instruction, Operand, Program, Value};
 
 pub fn lower(program: &AstProgram) -> Program {
-    let mut lowerer = Lowerer { instructions: Vec::new(), next_temp: 0, next_label: 0 };
+    let mut lowerer = Lowerer {
+        instructions: Vec::new(),
+        next_temp: 0,
+        next_label: 0,
+    };
+
     for statement in &program.statements {
         lowerer.lower_statement(statement);
     }
-    Program { instructions: lowerer.instructions }
+
+    Program {
+        instructions: lowerer.instructions,
+    }
 }
 
 struct Lowerer {
@@ -36,11 +44,17 @@ impl Lowerer {
             }
             Statement::Set { name, value } => {
                 let value = self.lower_expr(value);
-                self.instructions.push(Instruction::Store { name: name.clone(), value });
+                self.instructions.push(Instruction::Store {
+                    name: name.clone(),
+                    value,
+                });
             }
             Statement::Ask(prompt) => {
                 let prompt = self.lower_expr(prompt);
-                self.instructions.push(Instruction::Input { prompt, target: "ANSWER".into() });
+                self.instructions.push(Instruction::Input {
+                    prompt,
+                    target: "ANSWER".into(),
+                });
             }
             Statement::Repeat { count, body } => {
                 let counter = self.temp();
@@ -48,7 +62,10 @@ impl Lowerer {
                 let end = self.label();
 
                 let count = self.lower_expr(count);
-                self.instructions.push(Instruction::Load { destination: counter, value: count });
+                self.instructions.push(Instruction::Load {
+                    destination: counter,
+                    value: count,
+                });
                 self.instructions.push(Instruction::Label(start));
 
                 let condition = self.temp();
@@ -81,18 +98,27 @@ impl Lowerer {
                 self.instructions.push(Instruction::Jump { target: start });
                 self.instructions.push(Instruction::Label(end));
             }
-            Statement::If { condition, then_branch, else_branch } => {
+            Statement::If {
+                condition,
+                then_branch,
+                else_branch,
+            } => {
                 let condition = self.lower_expr(condition);
                 let else_label = self.label();
                 let end_label = self.label();
 
-                self.instructions.push(Instruction::JumpIfFalse { condition, target: else_label });
+                self.instructions.push(Instruction::JumpIfFalse {
+                    condition,
+                    target: else_label,
+                });
 
                 for statement in then_branch {
                     self.lower_statement(statement);
                 }
 
-                self.instructions.push(Instruction::Jump { target: end_label });
+                self.instructions.push(Instruction::Jump {
+                    target: end_label,
+                });
                 self.instructions.push(Instruction::Label(else_label));
 
                 for statement in else_branch {
@@ -110,13 +136,22 @@ impl Lowerer {
             Expr::Number(value) => Operand::Constant(Value::Number(*value)),
             Expr::Boolean(value) => Operand::Constant(Value::Boolean(*value)),
             Expr::Identifier(name) => Operand::Variable(name.clone()),
-            Expr::Binary { left, operator, right } => {
+            Expr::Binary {
+                left,
+                operator,
+                right,
+            } => {
                 let left = self.lower_expr(left);
                 let right = self.lower_expr(right);
                 let destination = self.temp();
+
                 self.instructions.push(Instruction::Binary {
-                    destination, left, operator: *operator, right,
+                    destination,
+                    left,
+                    operator: *operator,
+                    right,
                 });
+
                 Operand::Temporary(destination)
             }
         }
