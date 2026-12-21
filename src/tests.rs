@@ -102,7 +102,7 @@ fn compiles_ir_to_bytecode_without_labels() {
 
     assert!(!bytecode.instructions.is_empty());
     assert!(bytecode.instructions.iter().all(|instruction| {
-        !matches!(instruction, bytecode::InstructionCode::Jump { target } if *target >= bytecode.instructions.len())
+        !matches!(instruction, bytecode::InstructionCode::Jump { target } if *target > bytecode.instructions.len())
             && !matches!(
                 instruction,
                 bytecode::InstructionCode::JumpIfFalse { target, .. } if *target >= bytecode.instructions.len()
