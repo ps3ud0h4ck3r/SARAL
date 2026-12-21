@@ -17,3 +17,9 @@ REPEAT 3 TIMES:
     SHOW "SARAL is simple!"
 
 CALCULATE 25 + 15 * 2
+
+# Functions
+FUNCTION greet:
+    SHOW "Hello from a SARAL function!"
+
+CALL greet
