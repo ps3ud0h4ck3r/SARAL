@@ -201,6 +201,15 @@ impl Lowerer {
                     arguments,
                 });
             }
+            Statement::DrawCircle { radius } => {
+                let radius = self.lower_expr(radius);
+                self.instructions.push(Instruction::DrawCircle { radius });
+            }
+            Statement::DrawRectangle { width, height } => {
+                let width = self.lower_expr(width);
+                let height = self.lower_expr(height);
+                self.instructions.push(Instruction::DrawRectangle { width, height });
+            }
             Statement::Function { .. } => {}
             Statement::If {
                 condition,
