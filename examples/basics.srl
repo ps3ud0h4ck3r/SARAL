@@ -1,0 +1,10 @@
+SET age = 12
+SET marks = 87
+
+SHOW "Age: " + age
+SHOW "Marks: " + marks
+
+IF marks >= 75:
+    SHOW "Very Good"
+ELSE:
+    SHOW "Keep Practicing"
