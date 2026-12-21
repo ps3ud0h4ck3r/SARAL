@@ -96,6 +96,7 @@ pub enum InstructionCode {
     SceneStart { name: String },
     EventHandler { id: usize, kind: EventKindCode },
     Emit(Operand),
+    EventReturn,
     Return,
 }
 
@@ -252,6 +253,7 @@ pub fn compile(ir: &IrProgram) -> Result<Program, String> {
                 InstructionCode::EventHandler { id: *id, kind }
             },
             Instruction::Emit(value) => InstructionCode::Emit(value.clone()),
+            Instruction::EventReturn => InstructionCode::EventReturn,
             Instruction::Return => InstructionCode::Return,
             Instruction::Label(_) => continue,
         };
@@ -361,6 +363,7 @@ impl std::fmt::Display for InstructionCode {
             InstructionCode::SceneStart { name } => write!(f, "SCENE {}", name),
             InstructionCode::EventHandler { id, kind } => write!(f, "EVENT_HANDLER {} {:?}", id, kind),
             InstructionCode::Emit(value) => write!(f, "EMIT {}", value),
+            InstructionCode::EventReturn => write!(f, "EVENT RETURN"),
             InstructionCode::Return => write!(f, "RETURN"),
         }
     }
