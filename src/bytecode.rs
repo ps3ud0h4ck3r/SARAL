@@ -22,6 +22,22 @@ pub enum InstructionCode {
         name: String,
         value: Operand,
     },
+    MathCall {
+        destination: usize,
+        name: String,
+        arguments: Vec<Operand>,
+    },
+    Solve {
+        variable: String,
+        a: f64,
+        b: f64,
+        c: f64,
+        d: f64,
+    },
+    Graph {
+        x: Operand,
+        y: Operand,
+    },
     Binary {
         destination: usize,
         left: Operand,
@@ -146,6 +162,16 @@ pub fn compile(ir: &IrProgram) -> Result<Program, String> {
                 name: name.clone(),
                 value: value.clone(),
             },
+            Instruction::MathCall { destination, name, arguments } => InstructionCode::MathCall {
+                destination: *destination,
+                name: name.clone(),
+                arguments: arguments.clone(),
+            },
+            Instruction::Solve { variable, a, b, c, d } => InstructionCode::Solve {
+                variable: variable.clone(),
+                a: *a, b: *b, c: *c, d: *d,
+            },
+            Instruction::Graph { x, y } => InstructionCode::Graph { x: x.clone(), y: y.clone() },
             Instruction::Binary {
                 destination,
                 left,
@@ -307,6 +333,13 @@ impl std::fmt::Display for InstructionCode {
             InstructionCode::Store { name, value } => {
                 write!(f, "STORE {} <- {}", name, value)
             }
+            InstructionCode::MathCall { destination, name, arguments } => {
+                write!(f, "%{} = {}({})", destination, name, arguments.iter().map(|a| a.to_string()).collect::<Vec<_>>().join(", "))
+            }
+            InstructionCode::Solve { variable, a, b, c, d } => {
+                write!(f, "SOLVE {}: {}x + {} = {}x + {}", variable, a, b, c, d)
+            }
+            InstructionCode::Graph { x, y } => write!(f, "GRAPH {} {}", x, y),
             InstructionCode::Binary {
                 destination,
                 left,
