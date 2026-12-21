@@ -170,10 +170,17 @@ impl std::fmt::Display for InstructionCode {
             InstructionCode::MakeList { destination, items } => {
                 write!(f, "%{} = LIST {}", destination, items.iter().map(|v| v.to_string()).collect::<Vec<_>>().join(", "))
             }
-            InstructionCode::Index { destination, collection, index } => {
+            InstructionCode::Index {
+                destination,
+                collection,
+                index,
+            } => {
                 write!(f, "%{} = INDEX {}[{}]", destination, collection, index)
             }
-            InstructionCode::Length { destination, collection } => {
+            InstructionCode::Length {
+                destination,
+                collection,
+            } => {
                 write!(f, "%{} = LENGTH {}", destination, collection)
             }
             InstructionCode::Print(value) => write!(f, "PRINT {}", value),
