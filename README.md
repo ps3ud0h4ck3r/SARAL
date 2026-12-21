@@ -328,7 +328,7 @@ SHOW x
 
 Graphs use two equal-length data lists:
 ```srl
-GRAPH [0, 1, 2, 3, 4] [0, 1, 4, 9]
+GRAPH [0, 1, 2, 3, 4] TO [0, 1, 4, 9]
 ```
 
 Supported math utilities include `PI`, `SQRT`, `ABS`, `SIN`, `COS`, `TAN`, `ASIN`, `ACOS`, `ATAN`, `LN`, `LOG10`, `LOG`, `EXP`, `FLOOR`, `CEIL`, `ROUND`, `POW`, `SUM`, `MEAN`, `MEDIAN`, `MODE`, `MIN`, `MAX`, `RANGE`, `COUNT`, `AREA_CIRCLE`, `CIRCUMFERENCE_CIRCLE`, `AREA_RECTANGLE`, `PERIMETER_RECTANGLE`, `DISTANCE`, `PYTHAGORAS`, `DEGREES`, and `RADIANS`.
