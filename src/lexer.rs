@@ -23,7 +23,9 @@ pub fn lex(source: &str) -> Vec<Token> {
         }
         let rest: String = chars.collect();
         let trimmed = rest.trim();
-        if trimmed.is_empty() || trimmed.starts_with('#') { continue; }
+        if trimmed.is_empty() || trimmed.starts_with('#') {
+            continue;
+        }
 
         let current_indent = *indent_stack.last().unwrap();
         if spaces > current_indent {
