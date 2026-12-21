@@ -6,8 +6,17 @@ pub const WIDTH: usize = 800;
 pub const HEIGHT: usize = 600;
 
 pub enum Command {
-    Circle { radius: usize, x: usize, y: usize },
-    Rectangle { width: usize, height: usize, x: usize, y: usize },
+    Circle {
+        radius: usize,
+        x: usize,
+        y: usize,
+    },
+    Rectangle {
+        width: usize,
+        height: usize,
+        x: usize,
+        y: usize,
+    },
 }
 
 pub struct Runtime {
@@ -34,9 +43,12 @@ impl Runtime {
             Command::Circle { radius, x, y } => {
                 draw_circle(&mut self.buffer, radius, x, y)
             }
-            Command::Rectangle { width, height, x, y } => {
-                draw_rectangle(&mut self.buffer, width, height, x, y)
-            }
+            Command::Rectangle {
+                width,
+                height,
+                x,
+                y,
+            } => draw_rectangle(&mut self.buffer, width, height, x, y)
         }
     }
 
@@ -75,7 +87,12 @@ pub fn show(commands: &[Command]) -> Result<(), String> {
                 x: *x,
                 y: *y,
             },
-            Command::Rectangle { width, height, x, y } => Command::Rectangle {
+            Command::Rectangle {
+                width,
+                height,
+                x,
+                y,
+            } => Command::Rectangle {
                 width: *width,
                 height: *height,
                 x: *x,
