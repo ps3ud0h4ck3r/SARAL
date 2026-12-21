@@ -299,3 +299,24 @@ fn parses_and_compiles_animation_controls() {
         .iter()
         .any(|i| matches!(i, bytecode::InstructionCode::Wait(_))));
 }
+
+
+#[test]
+fn parses_and_compiles_keyboard_input() {
+    let source = "REPEAT 2 TIMES:\n    IF KEY PRESSED \"RIGHT\":\n        SHOW \"right\"\n";
+    let ast = parser::parse(&lexer::lex(source)).expect("keyboard input should parse");
+    assert!(matches!(
+        ast.statements[0],
+        crate::ast::Statement::Repeat { .. }
+    ));
+    let ir = lower::lower(&ast);
+    assert!(ir
+        .instructions
+        .iter()
+        .any(|i| matches!(i, ir::Instruction::KeyPressed { .. })));
+    let bytecode = bytecode::compile(&ir).expect("keyboard input should compile");
+    assert!(bytecode
+        .instructions
+        .iter()
+        .any(|i| matches!(i, bytecode::InstructionCode::KeyPressed { .. })));
+}
