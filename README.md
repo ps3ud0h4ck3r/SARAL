@@ -46,6 +46,11 @@ SARAL v0.1 supports:
 - `CLEAR SCREEN`
 - `WAIT milliseconds`
 - `KEY PRESSED "key"`
+- `GAME "name"`
+- `PLAYER name`
+- `OBJECT name`
+- `POSITION name AT x y`
+- `MOVE name TO x y`
 - numbers, strings, and booleans
 - arithmetic and comparison operators
 - variables
@@ -108,9 +113,9 @@ cargo build --release
 - [x] Repeat loops
 - [x] Indentation-based blocks
 - [x] Comments
-- [ ] Functions
-- [ ] Lists
-- [ ] Better diagnostics
+- [x] Functions
+- [x] Lists
+- [x] Better diagnostics
 - [ ] Automated test suite
 
 ### Phase 2, SARAL runtime
@@ -125,7 +130,7 @@ cargo build --release
 - [x] Drawing
 - [x] Animation
 - [x] Keyboard input
-- [ ] Game primitives
+- [x] Game primitives
 - [ ] Quizzes
 - [ ] Bot primitives
 
