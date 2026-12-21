@@ -9,6 +9,10 @@ pub enum Expr {
         collection: Box<Expr>,
         index: Box<Expr>,
     },
+    Call {
+        name: String,
+        arguments: Vec<Expr>,
+    },
     Binary {
         left: Box<Expr>,
         operator: BinaryOperator,
@@ -54,6 +58,8 @@ pub enum Statement {
     },
     Ask(Expr),
     Calculate(Expr),
+    Solve { variable: String, a: f64, b: f64, c: f64, d: f64 },
+    Graph { x: Expr, y: Expr },
     Repeat {
         count: Expr,
         body: Vec<Statement>,
