@@ -300,7 +300,6 @@ fn parses_and_compiles_animation_controls() {
         .any(|i| matches!(i, bytecode::InstructionCode::Wait(_))));
 }
 
-
 #[test]
 fn parses_and_compiles_keyboard_input() {
     let source = "REPEAT 2 TIMES:\n    IF KEY PRESSED \"RIGHT\":\n        SHOW \"right\"\n";
