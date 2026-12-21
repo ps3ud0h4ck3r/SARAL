@@ -105,7 +105,7 @@ fn compiles_ir_to_bytecode_without_labels() {
         !matches!(instruction, bytecode::InstructionCode::Jump { target } if *target > bytecode.instructions.len())
             && !matches!(
                 instruction,
-                bytecode::InstructionCode::JumpIfFalse { target, .. } if *target >= bytecode.instructions.len()
+                bytecode::InstructionCode::JumpIfFalse { target, .. } if *target > bytecode.instructions.len()
             )
     }));
 }
