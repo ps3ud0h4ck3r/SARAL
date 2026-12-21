@@ -53,6 +53,7 @@ impl<'a> Parser<'a> {
             Token::Solve => self.parse_solve(),
             Token::Graph => {
                 let x = self.parse_expression(0)?;
+                self.consume(&Token::To, "Expected TO between GRAPH X and Y values")?;
                 let y = self.parse_expression(0)?;
                 Ok(Statement::Graph { x, y })
             }
