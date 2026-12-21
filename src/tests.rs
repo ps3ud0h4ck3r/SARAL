@@ -581,3 +581,27 @@ fn phase11_file_helpers_work() {
     assert_eq!(stdlib::call("READ_FILE", vec![ir::Value::String(path.clone())], &mut 1).unwrap(), ir::Value::String("Hello SARAL".into()));
     let _ = std::fs::remove_file(path);
 }
+
+
+#[test]
+fn phase12_diagnostics_have_error_codes_and_locations() {
+    let error = diagnostics::validate("SET x = 12.4.5\n").expect_err("invalid number should fail");
+    assert_eq!(error.code, "S2002");
+    assert_eq!(error.line, 1);
+    assert!(error.column > 0);
+}
+
+#[test]
+fn phase12_diagnostics_warn_about_busy_wait() {
+    let warnings = diagnostics::warnings("WAIT 0\n");
+    assert_eq!(warnings.len(), 1);
+    assert_eq!(warnings[0].code, "S3002");
+}
+
+#[test]
+fn phase12_debug_options_are_available() {
+    let options = debugger::DebugOptions { trace: true, inspect: true, breakpoint: Some(3) };
+    assert!(options.trace);
+    assert!(options.inspect);
+    assert_eq!(options.breakpoint, Some(3));
+}
