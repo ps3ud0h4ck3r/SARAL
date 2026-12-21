@@ -23,3 +23,9 @@ FUNCTION greet(name):
     SHOW "Hello, " + name
 
 CALL greet("Student")
+
+# Lists and FOR loops
+SET students = ["Riya", "Aman", "Kabir"]
+
+FOR student IN students:
+    SHOW "Student: " + student
