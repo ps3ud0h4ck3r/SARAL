@@ -105,15 +105,19 @@ impl std::fmt::Display for Instruction {
             }
             Instruction::Label(label) => write!(f, "L{}:", label),
             Instruction::FunctionStart { name, parameters } => {
-                write!(
-                    f,
-                    "FUNCTION {}({}):",
-                    name,
-                    parameters.join(", ")
-                )
+                write!(f, "FUNCTION {}({}):", name, parameters.join(", "))
             }
             Instruction::Call { name, arguments } => {
-                write!(f, "CALL {}({})", name, arguments.iter().map(|a| a.to_string()).collect::<Vec<_>>().join(", "))
+                write!(
+                    f,
+                    "CALL {}({})",
+                    name,
+                    arguments
+                        .iter()
+                        .map(|a| a.to_string())
+                        .collect::<Vec<_>>()
+                        .join(", ")
+                )
             }
             Instruction::Return => write!(f, "RETURN"),
         }
