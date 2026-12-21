@@ -1,7 +1,18 @@
 use crate::ast::BinaryOperator;
-use crate::ir::{Instruction, Operand, Program as IrProgram};
+use crate::ir::{EventKind, Instruction, Operand, Program as IrProgram};
 
 #[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq)]
+pub enum EventKindCode {
+    Start,
+    Update,
+    KeyPressed(Operand),
+    Touches { left: String, right: String },
+    Clicked,
+    Timer(Operand),
+    Custom(String),
+}
+
 pub enum InstructionCode {
     Load {
         destination: usize,
@@ -83,6 +94,8 @@ pub enum InstructionCode {
     Music { path: Operand },
     StopMusic,
     SceneStart { name: String },
+    EventHandler { id: usize, kind: EventKindCode },
+    Emit(Operand),
     Return,
 }
 
@@ -226,6 +239,19 @@ pub fn compile(ir: &IrProgram) -> Result<Program, String> {
             Instruction::Music { path } => InstructionCode::Music { path: path.clone() },
             Instruction::StopMusic => InstructionCode::StopMusic,
             Instruction::SceneStart { name } => InstructionCode::SceneStart { name: name.clone() },
+            Instruction::EventStart { id, kind } => {
+                let kind = match kind {
+                    EventKind::Start => EventKindCode::Start,
+                    EventKind::Update => EventKindCode::Update,
+                    EventKind::KeyPressed(key) => EventKindCode::KeyPressed(key.clone()),
+                    EventKind::Touches { left, right } => EventKindCode::Touches { left: left.clone(), right: right.clone() },
+                    EventKind::Clicked => EventKindCode::Clicked,
+                    EventKind::Timer(interval) => EventKindCode::Timer(interval.clone()),
+                    EventKind::Custom(name) => EventKindCode::Custom(name.clone()),
+                };
+                InstructionCode::EventHandler { id: *id, kind }
+            },
+            Instruction::Emit(value) => InstructionCode::Emit(value.clone()),
             Instruction::Return => InstructionCode::Return,
             Instruction::Label(_) => continue,
         };
@@ -333,6 +359,8 @@ impl std::fmt::Display for InstructionCode {
             InstructionCode::Music { path } => write!(f, "MUSIC {}", path),
             InstructionCode::StopMusic => write!(f, "STOP MUSIC"),
             InstructionCode::SceneStart { name } => write!(f, "SCENE {}", name),
+            InstructionCode::EventHandler { id, kind } => write!(f, "EVENT_HANDLER {} {:?}", id, kind),
+            InstructionCode::Emit(value) => write!(f, "EMIT {}", value),
             InstructionCode::Return => write!(f, "RETURN"),
         }
     }
