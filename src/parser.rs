@@ -51,13 +51,25 @@ impl<'a> Parser<'a> {
             Token::Ask => Ok(Statement::Ask(self.parse_expression(0)?)),
             Token::Calculate => Ok(Statement::Calculate(self.parse_expression(0)?)),
             Token::Draw => match self.advance() {
-                Token::Circle => Ok(Statement::DrawCircle {
-                    radius: self.parse_expression(0)?,
-                }),
+                Token::Circle => {
+                    let radius = self.parse_expression(0)?;
+                    self.consume(&Token::At, "Expected AT after circle radius")?;
+                    let x = self.parse_expression(0)?;
+                    let y = self.parse_expression(0)?;
+                    Ok(Statement::DrawCircle { radius, x, y })
+                },
                 Token::Rectangle => {
                     let width = self.parse_expression(0)?;
                     let height = self.parse_expression(0)?;
-                    Ok(Statement::DrawRectangle { width, height })
+                    self.consume(&Token::At, "Expected AT after rectangle size")?;
+                    let x = self.parse_expression(0)?;
+                    let y = self.parse_expression(0)?;
+                    Ok(Statement::DrawRectangle {
+                        width,
+                        height,
+                        x,
+                        y,
+                    })
                 }
                 token => Err(format!(
                     "Expected CIRCLE or RECTANGLE after DRAW, found {:?}",
