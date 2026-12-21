@@ -209,6 +209,10 @@ impl<'a> Parser<'a> {
             Token::Number(v) => Expr::Number(*v),
             Token::True => Expr::Boolean(true),
             Token::False => Expr::Boolean(false),
+            Token::Key => {
+                self.consume(&Token::Pressed, "Expected PRESSED after KEY")?;
+                Expr::KeyPressed(Box::new(self.parse_expression(0)?))
+            }
             Token::Identifier(v) => Expr::Identifier(v.clone()),
             Token::Answer => Expr::Identifier("ANSWER".into()),
             Token::LeftBracket => {
