@@ -50,6 +50,11 @@ impl<'a> Parser<'a> {
             }
             Token::Ask => Ok(Statement::Ask(self.parse_expression(0)?)),
             Token::Calculate => Ok(Statement::Calculate(self.parse_expression(0)?)),
+            Token::Clear => {
+                self.consume(&Token::Screen, "Expected SCREEN after CLEAR")?;
+                Ok(Statement::ClearScreen)
+            }
+            Token::Wait => Ok(Statement::Wait(self.parse_expression(0)?)),
             Token::Draw => match self.advance() {
                 Token::Circle => {
                     let radius = self.parse_expression(0)?;
