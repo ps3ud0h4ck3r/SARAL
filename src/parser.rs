@@ -50,6 +50,12 @@ impl<'a> Parser<'a> {
             }
             Token::Ask => Ok(Statement::Ask(self.parse_expression(0)?)),
             Token::Calculate => Ok(Statement::Calculate(self.parse_expression(0)?)),
+            Token::Solve => self.parse_solve(),
+            Token::Graph => {
+                let x = self.parse_expression(0)?;
+                let y = self.parse_expression(0)?;
+                Ok(Statement::Graph { x, y })
+            }
             Token::Clear => {
                 self.consume(&Token::Screen, "Expected SCREEN after CLEAR")?;
                 Ok(Statement::ClearScreen)
@@ -391,11 +397,33 @@ impl<'a> Parser<'a> {
                 self.consume(&Token::Pressed, "Expected PRESSED after KEY")?;
                 Expr::KeyPressed(Box::new(self.parse_expression(0)?))
             }
-            Token::Identifier(v) => Expr::Identifier(v.clone()),
+            Token::Identifier(v) => {
+                let name = v.clone();
+                if self.match_token(&Token::LeftParen) {
+                    let mut arguments = Vec::new();
+                    if !self.match_token(&Token::RightParen) {
+                        loop {
+                            arguments.push(self.parse_expression(0)?);
+                            if self.match_token(&Token::RightParen) {
+                                break;
+                            }
+                            self.consume(&Token::Comma, "Expected ',' between function arguments")?;
+                        }
+                    }
+                    Expr::Call { name, arguments }
+                } else {
+                    Expr::Identifier(name)
+                }
+            },
             Token::Random => Expr::Random(Box::new(self.parse_expression(0)?)),
             Token::Answer => Expr::Identifier("ANSWER".into()),
             Token::Score => Expr::Identifier("SCORE".into()),
             Token::Lives => Expr::Identifier("LIVES".into()),
+            Token::LeftParen => {
+                let expr = self.parse_expression(0)?;
+                self.consume(&Token::RightParen, "Expected ')' after expression")?;
+                expr
+            }
             Token::LeftBracket => {
                 let mut items = Vec::new();
                 if !self.match_token(&Token::RightBracket) {
@@ -435,6 +463,7 @@ impl<'a> Parser<'a> {
                 Token::Star => (BinaryOperator::Multiply, 5),
                 Token::Slash => (BinaryOperator::Divide, 5),
                 Token::Percent => (BinaryOperator::Modulo, 5),
+                Token::Caret => (BinaryOperator::Power, 6),
                 Token::EqualEqual => (BinaryOperator::Equal, 2),
                 Token::NotEqual => (BinaryOperator::NotEqual, 2),
                 Token::Greater => (BinaryOperator::Greater, 3),
@@ -457,6 +486,22 @@ impl<'a> Parser<'a> {
         }
 
         Ok(left)
+    }
+
+    fn parse_solve(&mut self) -> Result<Statement, String> {
+        let left = self.parse_expression(0)?;
+        self.consume(&Token::Equal, "Expected '=' in equation")?;
+        let right = self.parse_expression(0)?;
+        let (variable, a, b) = linear_form(&left)?;
+        let (right_variable, c, d) = linear_form(&right)?;
+        let variable = if variable.is_empty() { right_variable } else { variable };
+        if variable.is_empty() {
+            return Err("SOLVE needs an equation containing a variable".into());
+        }
+        if !right_variable.is_empty() && right_variable != variable {
+            return Err("SOLVE supports one variable per equation".into());
+        }
+        Ok(Statement::Solve { variable, a, b, c, d })
     }
 
     fn skip_newlines(&mut self) {
@@ -502,4 +547,55 @@ impl<'a> Parser<'a> {
     fn is_at_end(&self) -> bool {
         matches!(self.peek(), Token::Eof)
     }
+}
+
+
+fn linear_form(expr: &Expr) -> Result<(String, f64, f64), String> {
+    match expr {
+        Expr::Number(n) => Ok((String::new(), 0.0, *n)),
+        Expr::Identifier(name) => Ok((name.clone(), 1.0, 0.0)),
+        Expr::Binary { left, operator, right } => {
+            let l = linear_form(left)?;
+            let r = linear_form(right)?;
+            match operator {
+                BinaryOperator::Add => merge_linear(l, r, 1.0),
+                BinaryOperator::Subtract => merge_linear(l, r, -1.0),
+                BinaryOperator::Multiply => {
+                    if l.0.is_empty() && r.0.is_empty() {
+                        Ok((String::new(), 0.0, l.2 * r.2))
+                    } else if l.0.is_empty() {
+                        Ok((r.0, r.1 * l.2, r.2 * l.2))
+                    } else if r.0.is_empty() {
+                        Ok((l.0, l.1 * r.2, l.2 * r.2))
+                    } else {
+                        Err("SOLVE only supports linear equations".into())
+                    }
+                }
+                BinaryOperator::Divide => {
+                    if !r.0.is_empty() || r.1 != 0.0 {
+                        return Err("SOLVE cannot divide by a variable expression".into());
+                    }
+                    if r.2 == 0.0 {
+                        return Err("Cannot divide by zero".into());
+                    }
+                    Ok((l.0, l.1 / r.2, l.2 / r.2))
+                }
+                BinaryOperator::Subtract | BinaryOperator::Power | BinaryOperator::Modulo
+                | BinaryOperator::Equal | BinaryOperator::NotEqual
+                | BinaryOperator::Greater | BinaryOperator::GreaterEqual
+                | BinaryOperator::Less | BinaryOperator::LessEqual => {
+                    Err("SOLVE only supports linear arithmetic".into())
+                }
+            }
+        }
+        _ => Err("SOLVE supports numbers, variables, +, -, *, and /".into()),
+    }
+}
+
+fn merge_linear(left: (String, f64, f64), right: (String, f64, f64), sign: f64) -> Result<(String, f64, f64), String> {
+    let variable = if left.0.is_empty() { right.0.clone() } else { left.0.clone() };
+    if !left.0.is_empty() && !right.0.is_empty() && left.0 != right.0 {
+        return Err("SOLVE supports one variable per equation".into());
+    }
+    Ok((variable, left.1 + sign * right.1, left.2 + sign * right.2))
 }
