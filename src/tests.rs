@@ -112,7 +112,7 @@ fn compiles_ir_to_bytecode_without_labels() {
 
 #[test]
 fn parses_function_definition_and_call() {
-    let source = "FUNCTION greet:\n    SHOW \"Hello from function\"\nCALL greet\n";
+    let source = "FUNCTION greet(name):\n    SHOW \"Hello \" + name\nCALL greet(\"Akash\")\n";
     let program = parser::parse(&lexer::lex(source)).expect("function program should parse");
     assert_eq!(program.statements.len(), 2);
     assert!(matches!(
@@ -127,7 +127,7 @@ fn parses_function_definition_and_call() {
 
 #[test]
 fn lowers_function_call() {
-    let source = "FUNCTION greet:\n    SHOW \"Hello\"\nCALL greet\n";
+    let source = "FUNCTION greet(name):\n    SHOW \"Hello \" + name\nCALL greet(\"Akash\")\n";
     let ast = parser::parse(&lexer::lex(source)).expect("program should parse");
     let ir = lower::lower(&ast);
     assert!(ir
@@ -158,4 +158,13 @@ fn compiles_function_call_to_bytecode() {
         .instructions
         .iter()
         .any(|i| matches!(i, bytecode::InstructionCode::Return)));
+}
+
+#[test]
+fn rejects_wrong_function_argument_count() {
+    let source = "FUNCTION greet(name):\n    SHOW name\nCALL greet\n";
+    let ast = parser::parse(&lexer::lex(source)).expect("program should parse");
+    let ir = lower::lower(&ast);
+    let error = bytecode::compile(&ir).expect_err("argument mismatch should fail");
+    assert!(error.contains("expects 1 argument(s), got 0"));
 }
