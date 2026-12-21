@@ -51,6 +51,46 @@ impl Vm {
                     self.temporaries.insert(*destination, value);
                     pc += 1;
                 }
+                InstructionCode::MakeList { destination, items } => {
+                    let values = items
+                        .iter()
+                        .map(|item| self.resolve(item))
+                        .collect::<Result<Vec<_>, _>>()?;
+                    self.temporaries
+                        .insert(*destination, Value::List(values));
+                    pc += 1;
+                }
+                InstructionCode::Index {
+                    destination,
+                    collection,
+                    index,
+                } => {
+                    let collection = self.resolve(collection)?;
+                    let index = self.resolve(index)?;
+                    let value = match (collection, index) {
+                        (Value::List(values), Value::Number(index)) if index.fract() == 0.0 && index >= 0.0 => {
+                            values.get(index as usize).cloned().ok_or_else(|| "List index out of bounds".to_string())?
+                        }
+                        (Value::List(_), Value::Number(_)) => {
+                            return Err("List index must be a non-negative integer".into());
+                        }
+                        (Value::List(_), _) => return Err("List index must be a number".into()),
+                        _ => return Err("Only lists can be indexed".into()),
+                    };
+                    self.temporaries.insert(*destination, value);
+                    pc += 1;
+                }
+                InstructionCode::Length {
+                    destination,
+                    collection,
+                } => {
+                    let value = match self.resolve(collection)? {
+                        Value::List(values) => Value::Number(values.len() as f64),
+                        _ => return Err("LENGTH requires a list".into()),
+                    };
+                    self.temporaries.insert(*destination, value);
+                    pc += 1;
+                }
                 InstructionCode::Print(value) => {
                     println!("{}", self.resolve(value)?);
                     pc += 1;
@@ -174,6 +214,7 @@ fn values_equal(left: &Value, right: &Value) -> bool {
         (Value::String(a), Value::String(b)) => a == b,
         (Value::Number(a), Value::Number(b)) => a == b,
         (Value::Boolean(a), Value::Boolean(b)) => a == b,
+        (Value::List(a), Value::List(b)) => a == b,
         _ => false,
     }
 }
