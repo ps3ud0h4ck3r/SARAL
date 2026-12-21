@@ -1,0 +1,3 @@
+SHOW "Hello, SARAL!"
+SET name = "Student"
+SHOW "Welcome, " + name
