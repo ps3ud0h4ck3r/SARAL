@@ -519,3 +519,65 @@ fn parses_variable_equation() {
         _ => panic!("expected SOLVE"),
     }
 }
+
+
+#[test]
+fn phase11_standard_library_parses() {
+    let source = r#"SET text = "  Saral  "
+SHOW LENGTH(text)
+SHOW UPPER(text)
+SHOW LOWER(text)
+SHOW TRIM(text)
+SHOW CONTAINS(text, "Sar")
+SHOW REPLACE(text, "Saral", "SARAL")
+SHOW SUBSTRING(text, 2, 7)
+SHOW SPLIT("a,b,c", ",")
+SHOW JOIN(["a", "b", "c"], "-")
+SHOW SORT([3, 1, 2])
+SHOW REVERSE([1, 2, 3])
+SHOW ADD([1, 2], 3)
+SHOW REMOVE([1, 2, 3], 1)
+SHOW CHOICE(["a", "b"])
+SHOW RANDOM_ITEM(["a", "b"])
+SHOW RANDOM_INT(1, 10)
+SHOW TIME()
+SHOW DATE()
+SHOW NOW()
+SHOW YEAR()
+SHOW MONTH()
+SHOW DAY()
+SHOW TO_NUMBER("42")
+SHOW TO_STRING(42)
+SHOW TO_BOOL("true")
+SHOW TYPE_OF([1, 2])
+SHOW JSON_PARSE("[1, 2, 3]")
+SHOW JSON_STRINGIFY([1, 2, 3])
+SHOW JSON_GET("{\"student\":{\"name\":\"Riya\"}}", "student.name")
+"#;
+    let ast = parser::parse(&lexer::lex(source)).expect("standard library should parse");
+    let ir = lower::lower(&ast);
+    assert!(ir.instructions.iter().filter(|i| matches!(i, ir::Instruction::MathCall { .. })).count() >= 20);
+    bytecode::compile(&ir).expect("standard library should compile");
+}
+
+#[test]
+fn phase11_standard_library_executes_core_helpers() {
+    assert_eq!(stdlib::call("LENGTH", vec![ir::Value::String("SARAL".into())], &mut 1).unwrap(), ir::Value::Number(5.0));
+    assert_eq!(stdlib::call("UPPER", vec![ir::Value::String("saral".into())], &mut 1).unwrap(), ir::Value::String("SARAL".into()));
+    assert_eq!(stdlib::call("CONTAINS", vec![ir::Value::String("hello saral".into()), ir::Value::String("saral".into())], &mut 1).unwrap(), ir::Value::Boolean(true));
+    assert_eq!(stdlib::call("ADD", vec![ir::Value::List(vec![ir::Value::Number(1.0)]), ir::Value::Number(2.0)], &mut 1).unwrap(), ir::Value::List(vec![ir::Value::Number(1.0), ir::Value::Number(2.0)]));
+    assert_eq!(stdlib::call("JSON_GET", vec![ir::Value::String("{\"name\":\"Riya\"}".into()), ir::Value::String("name".into())], &mut 1).unwrap(), ir::Value::String("Riya".into()));
+    assert_eq!(stdlib::call("TO_BOOL", vec![ir::Value::String("true".into())], &mut 1).unwrap(), ir::Value::Boolean(true));
+}
+
+#[test]
+fn phase11_file_helpers_work() {
+    let path = std::env::temp_dir().join("saral_phase11_test.txt");
+    let path = path.to_string_lossy().to_string();
+    assert_eq!(stdlib::call("WRITE_FILE", vec![ir::Value::String(path.clone()), ir::Value::String("Hello".into())], &mut 1).unwrap(), ir::Value::Boolean(true));
+    assert_eq!(stdlib::call("FILE_EXISTS", vec![ir::Value::String(path.clone())], &mut 1).unwrap(), ir::Value::Boolean(true));
+    assert_eq!(stdlib::call("READ_FILE", vec![ir::Value::String(path.clone())], &mut 1).unwrap(), ir::Value::String("Hello".into()));
+    assert_eq!(stdlib::call("APPEND_FILE", vec![ir::Value::String(path.clone()), ir::Value::String(" SARAL".into())], &mut 1).unwrap(), ir::Value::Boolean(true));
+    assert_eq!(stdlib::call("READ_FILE", vec![ir::Value::String(path.clone())], &mut 1).unwrap(), ir::Value::String("Hello SARAL".into()));
+    let _ = std::fs::remove_file(path);
+}
