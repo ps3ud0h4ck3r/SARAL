@@ -76,10 +76,18 @@ pub struct Program {
 impl std::fmt::Display for Value {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            Value::String(v) => write!(f, "{}", v),
-            Value::Number(v) if v.fract() == 0.0 => write!(f, "{:.0}", v),
+            Value::String(v) => write!(f, "\"{}\"", v),
             Value::Number(v) => write!(f, "{}", v),
             Value::Boolean(v) => write!(f, "{}", v),
+            Value::List(values) => write!(
+                f,
+                "[{}]",
+                values
+                    .iter()
+                    .map(|v| v.to_string())
+                    .collect::<Vec<_>>()
+                    .join(", ")
+            ),
         }
     }
 }
