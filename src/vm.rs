@@ -67,8 +67,13 @@ impl Vm {
                     let collection = self.resolve(collection)?;
                     let index = self.resolve(index)?;
                     let value = match (collection, index) {
-                        (Value::List(values), Value::Number(index)) if index.fract() == 0.0 && index >= 0.0 => {
-                            values.get(index as usize).cloned().ok_or_else(|| "List index out of bounds".to_string())?
+                        (Value::List(values), Value::Number(index))
+                            if index.fract() == 0.0 && index >= 0.0 =>
+                        {
+                            values
+                                .get(index as usize)
+                                .cloned()
+                                .ok_or_else(|| "List index out of bounds".to_string())?
                         }
                         (Value::List(_), Value::Number(_)) => {
                             return Err("List index must be a non-negative integer".into());
