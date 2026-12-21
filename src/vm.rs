@@ -14,10 +14,15 @@ pub fn run(program: &Program) -> Result<(), String> {
     vm.execute(program)
 }
 
+struct CallFrame {
+    return_pc: usize,
+    bindings: Vec<(String, Option<Value>)>,
+}
+
 struct Vm {
     variables: HashMap<String, Value>,
     temporaries: HashMap<usize, Value>,
-    call_stack: Vec<usize>,
+    call_stack: Vec<CallFrame>,
 }
 
 impl Vm {
@@ -68,15 +73,42 @@ impl Vm {
                 InstructionCode::Jump { target } => {
                     pc = *target;
                 }
-                InstructionCode::Call { target } => {
-                    self.call_stack.push(pc + 1);
+                InstructionCode::Call {
+                    target,
+                    arguments,
+                    parameters,
+                } => {
+                    let values: Vec<Value> = arguments
+                        .iter()
+                        .map(|argument| self.resolve(argument))
+                        .collect::<Result<_, _>>()?;
+                    let mut bindings = Vec::with_capacity(parameters.len());
+                    for (name, value) in parameters.iter().zip(values) {
+                        let previous = self.variables.insert(name.clone(), value);
+                        bindings.push((name.clone(), previous));
+                    }
+                    self.call_stack.push(CallFrame {
+                        return_pc: pc + 1,
+                        bindings,
+                    });
                     pc = *target;
                 }
                 InstructionCode::Return => {
-                    pc = self
+                    let frame = self
                         .call_stack
                         .pop()
                         .ok_or_else(|| "RETURN used outside a function".to_string())?;
+                    for (name, previous) in frame.bindings {
+                        match previous {
+                            Some(value) => {
+                                self.variables.insert(name, value);
+                            }
+                            None => {
+                                self.variables.remove(&name);
+                            }
+                        }
+                    }
+                    pc = frame.return_pc;
                 }
                 InstructionCode::JumpIfFalse { condition, target } => {
                     match self.resolve(condition)? {
