@@ -194,6 +194,37 @@ impl Lowerer {
                 self.instructions.push(Instruction::Jump { target: start });
                 self.instructions.push(Instruction::Label(end));
             }
+            Statement::Game { name, body } => {
+                let name = self.lower_expr(name);
+                self.instructions.push(Instruction::GameStart { name });
+                for statement in body {
+                    self.lower_statement(statement);
+                }
+            }
+            Statement::Player(name) => {
+                self.instructions.push(Instruction::CreatePlayer { name: name.clone() });
+            }
+            Statement::Object(name) => {
+                self.instructions.push(Instruction::CreateObject { name: name.clone() });
+            }
+            Statement::Position { name, x, y } => {
+                let x = self.lower_expr(x);
+                let y = self.lower_expr(y);
+                self.instructions.push(Instruction::Position {
+                    name: name.clone(),
+                    x,
+                    y,
+                });
+            }
+            Statement::Move { name, x, y } => {
+                let x = self.lower_expr(x);
+                let y = self.lower_expr(y);
+                self.instructions.push(Instruction::Move {
+                    name: name.clone(),
+                    x,
+                    y,
+                });
+            }
             Statement::Call { name, arguments } => {
                 let arguments = arguments.iter().map(|arg| self.lower_expr(arg)).collect();
                 self.instructions.push(Instruction::Call {
