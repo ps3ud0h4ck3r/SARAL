@@ -124,6 +124,10 @@ pub enum Instruction {
     QuizRandomize,
     Flashcard { front: Operand, back: Operand },
     LessonStart { name: Operand },
+    BotStart { name: Operand },
+    UserSaysHandler { id: usize, phrase: Operand },
+    Reply(Operand),
+    Remember { name: String, value: Operand },
     Return,
 }
 
