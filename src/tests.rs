@@ -135,6 +135,12 @@ fn compiles_function_call_to_bytecode() {
     let ast = parser::parse(&lexer::lex(source)).expect("program should parse");
     let ir = lower::lower(&ast);
     let bytecode = bytecode::compile(&ir).expect("function should compile");
-    assert!(bytecode.instructions.iter().any(|i| matches!(i, bytecode::InstructionCode::Call { .. })));
-    assert!(bytecode.instructions.iter().any(|i| matches!(i, bytecode::InstructionCode::Return)));
+    assert!(bytecode
+        .instructions
+        .iter()
+        .any(|i| matches!(i, bytecode::InstructionCode::Call { .. })));
+    assert!(bytecode
+        .instructions
+        .iter()
+        .any(|i| matches!(i, bytecode::InstructionCode::Return)));
 }
