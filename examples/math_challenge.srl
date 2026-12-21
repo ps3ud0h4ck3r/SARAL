@@ -1,0 +1,10 @@
+SHOW "Math Challenge"
+ASK "What is 12 * 8? "
+SET answer = ANSWER
+
+IF answer == "96":
+    SHOW "Correct!"
+ELSE:
+    SHOW "Keep practicing."
+
+CALCULATE 25 + 15 * 2
