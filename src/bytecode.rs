@@ -47,6 +47,8 @@ pub enum InstructionCode {
         arguments: Vec<Operand>,
         parameters: Vec<String>,
     },
+    DrawCircle { radius: Operand },
+    DrawRectangle { width: Operand, height: Operand },
     Return,
 }
 
@@ -149,6 +151,13 @@ pub fn compile(ir: &IrProgram) -> Result<Program, String> {
                     parameters: parameters.clone(),
                 }
             }
+            Instruction::DrawCircle { radius } => InstructionCode::DrawCircle {
+                radius: radius.clone(),
+            },
+            Instruction::DrawRectangle { width, height } => InstructionCode::DrawRectangle {
+                width: width.clone(),
+                height: height.clone(),
+            },
             Instruction::Return => InstructionCode::Return,
             Instruction::Label(_) => continue,
         };
@@ -220,6 +229,10 @@ impl std::fmt::Display for InstructionCode {
                         .collect::<Vec<_>>()
                         .join(", ")
                 )
+            }
+            InstructionCode::DrawCircle { radius } => write!(f, "DRAW CIRCLE {}", radius),
+            InstructionCode::DrawRectangle { width, height } => {
+                write!(f, "DRAW RECTANGLE {} {}", width, height)
             }
             InstructionCode::Return => write!(f, "RETURN"),
         }
