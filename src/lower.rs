@@ -118,7 +118,8 @@ impl Lowerer {
                 self.instructions.push(Instruction::Label(end));
             }
             Statement::Call { name, .. } => {
-                self.instructions.push(Instruction::Call { name: name.clone() });
+                self.instructions
+                    .push(Instruction::Call { name: name.clone() });
             }
             Statement::Function { .. } => {}
             Statement::If {
