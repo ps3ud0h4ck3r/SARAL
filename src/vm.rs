@@ -139,19 +139,29 @@ impl Vm {
                     });
                     pc = *target;
                 }
-                InstructionCode::DrawCircle { radius } => {
+                InstructionCode::DrawCircle { radius, x, y } => {
                     let radius = self.resolve(radius)?;
+                    let x = self.resolve(x)?;
+                    let y = self.resolve(y)?;
                     let radius = match radius {
                         Value::Number(value) if value >= 0.0 => value as usize,
                         Value::Number(_) => return Err("Circle radius cannot be negative".into()),
                         _ => return Err("CIRCLE radius must be a number".into()),
                     };
-                    graphics.push(Command::Circle { radius });
+                    let (x, y) = point(x, y)?;
+                    graphics.push(Command::Circle { radius, x, y });
                     pc += 1;
                 }
-                InstructionCode::DrawRectangle { width, height } => {
+                InstructionCode::DrawRectangle {
+                    width,
+                    height,
+                    x,
+                    y,
+                } => {
                     let width = self.resolve(width)?;
                     let height = self.resolve(height)?;
+                    let x = self.resolve(x)?;
+                    let y = self.resolve(y)?;
                     let (width, height) = match (width, height) {
                         (Value::Number(w), Value::Number(h)) if w >= 0.0 && h >= 0.0 => {
                             (w as usize, h as usize)
@@ -161,7 +171,13 @@ impl Vm {
                         }
                         _ => return Err("RECTANGLE size must use numbers".into()),
                     };
-                    graphics.push(Command::Rectangle { width, height });
+                    let (x, y) = point(x, y)?;
+                    graphics.push(Command::Rectangle {
+                        width,
+                        height,
+                        x,
+                        y,
+                    });
                     pc += 1;
                 }
                 InstructionCode::Return => {
@@ -266,5 +282,14 @@ fn compare_numbers(
     match (left, right) {
         (Value::Number(a), Value::Number(b)) => Ok(Value::Boolean(op(a, b))),
         _ => Err("Comparison requires numbers".into()),
+    }
+}
+
+
+fn point(x: Value, y: Value) -> Result<(usize, usize), String> {
+    match (x, y) {
+        (Value::Number(x), Value::Number(y)) if x >= 0.0 && y >= 0.0 => Ok((x as usize, y as usize)),
+        (Value::Number(_), Value::Number(_)) => Err("Graphics coordinates cannot be negative".into()),
+        _ => Err("Graphics coordinates must be numbers".into()),
     }
 }
