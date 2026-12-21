@@ -10,8 +10,17 @@ pub struct Diagnostic {
 
 impl Diagnostic {
     fn new(source: &str, line: usize, column: usize, message: impl Into<String>) -> Self {
-        let source_line = source.lines().nth(line.saturating_sub(1)).unwrap_or("").to_string();
-        Self { message: message.into(), line, column, source_line }
+        let source_line = source
+            .lines()
+            .nth(line.saturating_sub(1))
+            .unwrap_or("")
+            .to_string();
+        Self {
+            message: message.into(),
+            line,
+            column,
+            source_line,
+        }
     }
 }
 
@@ -45,7 +54,10 @@ pub fn validate(source: &str) -> Result<(), Diagnostic> {
 
         if spaces % 4 != 0 {
             return Err(Diagnostic::new(
-                source, line, 1, "Indentation must use multiples of 4 spaces.",
+                source,
+                line,
+                1,
+                "Indentation must use multiples of 4 spaces.",
             ));
         }
 
@@ -57,7 +69,12 @@ pub fn validate(source: &str) -> Result<(), Diagnostic> {
                 indent_stack.pop();
             }
             if spaces != *indent_stack.last().unwrap() {
-                return Err(Diagnostic::new(source, line, 1, "Inconsistent indentation."));
+                return Err(Diagnostic::new(
+                    source,
+                    line,
+                    1,
+                    "Inconsistent indentation.",
+                ));
             }
         }
 
@@ -73,7 +90,10 @@ pub fn validate(source: &str) -> Result<(), Diagnostic> {
                     }
                     if i >= chars.len() {
                         return Err(Diagnostic::new(
-                            source, line, start + 1, "Unclosed string. Add a closing quote.",
+                            source,
+                            line,
+                            start + 1,
+                            "Unclosed string. Add a closing quote.",
                         ));
                     }
                     i += 1;
@@ -83,12 +103,16 @@ pub fn validate(source: &str) -> Result<(), Diagnostic> {
                     let start = i;
                     let mut dots = 0;
                     while i < chars.len() && (chars[i].is_ascii_digit() || chars[i] == '.') {
-                        if chars[i] == '.' { dots += 1; }
+                        if chars[i] == '.' {
+                            dots += 1;
+                        }
                         i += 1;
                     }
                     if dots > 1 {
                         return Err(Diagnostic::new(
-                            source, line, start + 1,
+                            source,
+                            line,
+                            start + 1,
                             "Invalid number. A number can contain only one decimal point.",
                         ));
                     }
@@ -99,11 +123,14 @@ pub fn validate(source: &str) -> Result<(), Diagnostic> {
                         i += 1;
                     }
                 }
-                '+' | '-' | '*' | '/' | '%' | '=' | '!' | '>' | '<' | ':' | ','
-                | '(' | ')' | '[' | ']' | ' ' | '\t' | '\r' => i += 1,
+                '+' | '-' | '*' | '/' | '%' | '=' | '!' | '>' | '<' | ':' | ',' | '(' | ')'
+                | '[' | ']' | ' ' | '\t' | '\r' => i += 1,
                 _ => {
                     return Err(Diagnostic::new(
-                        source, line, i + 1, format!("Unknown character '{}'.", chars[i]),
+                        source,
+                        line,
+                        i + 1,
+                        format!("Unknown character '{}'.", chars[i]),
                     ));
                 }
             }
