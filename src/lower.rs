@@ -308,7 +308,7 @@ impl Lowerer {
                 for statement in body {
                     self.lower_statement(statement);
                 }
-                self.instructions.push(Instruction::Return);
+                self.instructions.push(Instruction::EventReturn);
                 self.instructions.push(Instruction::Label(end));
             }
             Statement::Emit(event) => {
