@@ -1,4 +1,4 @@
-use crate::{ir, lexer, lower, parser};
+use crate::{bytecode, ir, lexer, lower, parser};
 
 #[test]
 fn lexes_core_keywords() {
@@ -91,4 +91,21 @@ fn lowers_expression_into_binary_instruction() {
             ..
         }
     )));
+}
+
+#[test]
+fn compiles_ir_to_bytecode_without_labels() {
+    let source = "REPEAT 2 TIMES:\n    SHOW \"SARAL\"\n";
+    let ast = parser::parse(&lexer::lex(source)).expect("program should parse");
+    let ir = lower::lower(&ast);
+    let bytecode = bytecode::compile(&ir).expect("IR should compile to bytecode");
+
+    assert!(!bytecode.instructions.is_empty());
+    assert!(bytecode.instructions.iter().all(|instruction| {
+        !matches!(instruction, bytecode::InstructionCode::Jump { target } if *target >= bytecode.instructions.len())
+            && !matches!(
+                instruction,
+                bytecode::InstructionCode::JumpIfFalse { target, .. } if *target >= bytecode.instructions.len()
+            )
+    }));
 }
