@@ -90,7 +90,9 @@ fn lex_line(line: &str, tokens: &mut Vec<Token>) {
             }
             c if c.is_ascii_digit() => {
                 let start = i;
-                while i < chars.len() && (chars[i].is_ascii_digit() || chars[i] == '.') { i += 1; }
+                while i < chars.len() && (chars[i].is_ascii_digit() || chars[i] == '.') {
+                    i += 1;
+                }
                 let text: String = chars[start..i].iter().collect();
                 tokens.push(Token::Number(text.parse().unwrap_or(0.0)));
             }
