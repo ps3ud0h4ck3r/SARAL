@@ -41,3 +41,17 @@ REPEAT 120 TIMES:
     DRAW CIRCLE 30 AT x 300
     WAIT 16
     SET x = x + 4
+
+# Interactive keyboard example
+SET x = 200
+REPEAT 300 TIMES:
+    CLEAR SCREEN
+
+    IF KEY PRESSED "RIGHT":
+        SET x = x + 4
+
+    IF KEY PRESSED "LEFT":
+        SET x = x - 4
+
+    DRAW CIRCLE 30 AT x 300
+    WAIT 16
