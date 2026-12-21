@@ -244,7 +244,7 @@ fn diagnostics_catch_unknown_character() {
 
 #[test]
 fn parses_and_compiles_drawing() {
-    let source = "DRAW CIRCLE 100\nDRAW RECTANGLE 200 120\n";
+    let source = "DRAW CIRCLE 100 AT 100 120\nDRAW RECTANGLE 200 120 AT 300 240\n";
     let ast = parser::parse(&lexer::lex(source)).expect("drawing should parse");
     assert!(matches!(
         ast.statements[0],
