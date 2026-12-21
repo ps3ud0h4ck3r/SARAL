@@ -9,6 +9,7 @@ pub fn run(program: &Program) -> Result<(), String> {
     let mut vm = Vm {
         variables: HashMap::new(),
         temporaries: HashMap::new(),
+        call_stack: Vec::new(),
     };
     vm.execute(program)
 }
@@ -16,6 +17,7 @@ pub fn run(program: &Program) -> Result<(), String> {
 struct Vm {
     variables: HashMap<String, Value>,
     temporaries: HashMap<usize, Value>,
+    call_stack: Vec<usize>,
 }
 
 impl Vm {
@@ -65,6 +67,16 @@ impl Vm {
                 }
                 InstructionCode::Jump { target } => {
                     pc = *target;
+                }
+                InstructionCode::Call { target } => {
+                    self.call_stack.push(pc + 1);
+                    pc = *target;
+                }
+                InstructionCode::Return => {
+                    pc = self
+                        .call_stack
+                        .pop()
+                        .ok_or_else(|| "RETURN used outside a function".to_string())?;
                 }
                 InstructionCode::JumpIfFalse { condition, target } => {
                     match self.resolve(condition)? {
