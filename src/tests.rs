@@ -434,3 +434,40 @@ FLASHCARD "What is 1/2?" "One half."
     assert!(ir.instructions.iter().any(|i| matches!(i, ir::Instruction::Flashcard { .. })));
     bytecode::compile(&ir).expect("lesson and flashcard should compile");
 }
+
+
+#[test]
+fn parses_and_compiles_phase9_bot() {
+    let source = r#"BOT "Study Buddy":
+    WHEN USER SAYS "hello":
+        REPLY "Hello! How can I help?"
+    WHEN USER SAYS "name":
+        REPLY "I am Study Buddy."
+    WHEN USER SAYS "remember":
+        REMEMBER student = ANSWER
+        REPLY "I will remember that."
+
+"#;
+    let ast = parser::parse(&lexer::lex(source)).expect("bot should parse");
+    let ir = lower::lower(&ast);
+    assert!(ir.instructions.iter().any(|i| matches!(i, ir::Instruction::BotStart { .. })));
+    assert!(ir.instructions.iter().any(|i| matches!(i, ir::Instruction::UserSaysHandler { .. })));
+    assert!(ir.instructions.iter().any(|i| matches!(i, ir::Instruction::Reply(_))));
+    assert!(ir.instructions.iter().any(|i| matches!(i, ir::Instruction::Remember { .. })));
+    let bytecode = bytecode::compile(&ir).expect("bot should compile");
+    assert!(bytecode.instructions.iter().any(|i| matches!(i, bytecode::InstructionCode::UserSaysHandler { .. })));
+}
+
+#[test]
+fn parses_bot_conditions_and_multiple_replies() {
+    let source = r#"BOT "Tutor":
+    WHEN USER SAYS "hello":
+        IF TRUE:
+            REPLY "Hi!"
+            REPLY "Welcome!"
+"#;
+    let ast = parser::parse(&lexer::lex(source)).expect("conditional bot should parse");
+    let ir = lower::lower(&ast);
+    assert!(ir.instructions.iter().filter(|i| matches!(i, ir::Instruction::Reply(_))).count() == 2);
+    bytecode::compile(&ir).expect("conditional bot should compile");
+}
