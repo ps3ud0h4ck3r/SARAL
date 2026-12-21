@@ -323,6 +323,30 @@ impl Lowerer {
                 let back = self.lower_expr(back);
                 self.instructions.push(Instruction::Flashcard { front, back });
             }
+            Statement::Bot { name, body } => {
+                let name = self.lower_expr(name);
+                self.instructions.push(Instruction::BotStart { name });
+                for statement in body {
+                    self.lower_statement(statement);
+                }
+            }
+            Statement::UserSays { phrase, body } => {
+                let id = self.next_label();
+                let phrase = self.lower_expr(phrase);
+                self.instructions.push(Instruction::UserSaysHandler { id, phrase });
+                for statement in body {
+                    self.lower_statement(statement);
+                }
+                self.instructions.push(Instruction::EventReturn);
+            }
+            Statement::Reply(value) => {
+                let value = self.lower_expr(value);
+                self.instructions.push(Instruction::Reply(value));
+            }
+            Statement::Remember { name, value } => {
+                let value = self.lower_expr(value);
+                self.instructions.push(Instruction::Remember { name: name.clone(), value });
+            }
             Statement::Lesson { name, body } => {
                 let name = self.lower_expr(name);
                 self.instructions.push(Instruction::LessonStart { name });
