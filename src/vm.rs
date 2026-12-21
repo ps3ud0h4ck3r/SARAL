@@ -86,8 +86,7 @@ impl Vm {
                 if graphics.is_none() {
                     graphics = Some(crate::graphics::Runtime::new()?);
                 }
-                let runtime = graphics.as_mut().unwrap();
-                runtime.poll()?;
+                graphics.as_mut().unwrap().poll()?;
 
                 let mut fired: Option<usize> = None;
                 for (id, kind, target) in &handlers {
@@ -99,10 +98,10 @@ impl Vm {
                                 Value::String(v) => v,
                                 _ => return Err("KEY PRESSED event requires a key name string".into()),
                             };
-                            runtime.key_just_pressed(&key)?
+                            graphics.as_mut().unwrap().key_just_pressed(&key)?
                         }
                         EventKindCode::Touches { left, right } => self.touches(left, right)?,
-                        EventKindCode::Clicked => runtime.mouse_clicked(),
+                        EventKindCode::Clicked => graphics.as_ref().unwrap().mouse_clicked(),
                         EventKindCode::Timer(interval) => {
                             let interval = number(self.resolve(interval)?, "TIMER")?;
                             if interval < 0.0 {
