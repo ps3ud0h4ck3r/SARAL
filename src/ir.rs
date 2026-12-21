@@ -1,4 +1,4 @@
-use crate::ast::{BinaryOperator, Event as AstEvent};
+use crate::ast::BinaryOperator;
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum Value {
@@ -15,7 +15,6 @@ pub enum Operand {
     Temporary(usize),
 }
 
-#[derive(Debug, Clone, PartialEq)]
 #[derive(Debug, Clone, PartialEq)]
 pub enum EventKind {
     Start,
