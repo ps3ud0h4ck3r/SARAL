@@ -74,6 +74,10 @@ SARAL v0.1 supports:
 - `RANDOMIZE`
 - `FLASHCARD "front" "back"`
 - `LESSON "name":`
+- `BOT "name":`
+- `WHEN USER SAYS "phrase":`
+- `REPLY "message"`
+- `REMEMBER name = value`
 - numbers, strings, and booleans
 - arithmetic and comparison operators
 - variables
@@ -275,3 +279,28 @@ LESSON "Fractions":
 ```
 
 Educational games and math challenges are built by combining these primitives with the existing `GAME`, graphics, input, random, and `CALCULATE` capabilities.
+
+## Bots and AI-like programming
+
+SARAL bots are intentionally rule-based and beginner-friendly. They do not require an AI service or an internet connection.
+
+```srl
+BOT "Study Buddy":
+    WHEN USER SAYS "hello":
+        REPLY "Hello! How can I help?"
+
+    WHEN USER SAYS "math":
+        REPLY "I can help with a math problem."
+
+    WHEN USER SAYS "remember":
+        REMEMBER student = ANSWER
+        REPLY "Got it, I will remember that."
+```
+
+The bot runtime performs simple intent matching by checking the user's message against phrases declared with `WHEN USER SAYS`. Matching is case-insensitive and supports phrases contained inside a longer message.
+
+Multiple matching handlers can be defined. SARAL selects among matching handlers, allowing simple response variation. A handler can contain normal SARAL conditions, calculations, functions, and other statements.
+
+`REMEMBER` stores information in the normal SARAL variable environment, so bot memory can be reused by later handlers.
+
+The bot loop is interactive at the terminal. Type `exit` to stop it.
