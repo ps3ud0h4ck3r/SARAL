@@ -4,6 +4,7 @@ use std::io::{self, Write};
 use crate::ast::BinaryOperator;
 use crate::bytecode::{InstructionCode, Program};
 use crate::ir::Value;
+use crate::graphics::Command;
 
 pub fn run(program: &Program) -> Result<(), String> {
     let mut vm = Vm {
@@ -28,6 +29,7 @@ struct Vm {
 impl Vm {
     fn execute(&mut self, program: &Program) -> Result<(), String> {
         let mut pc = 0usize;
+        let mut graphics = Vec::new();
 
         while pc < program.instructions.len() {
             match &program.instructions[pc] {
@@ -137,6 +139,31 @@ impl Vm {
                     });
                     pc = *target;
                 }
+                InstructionCode::DrawCircle { radius } => {
+                    let radius = self.resolve(radius)?;
+                    let radius = match radius {
+                        Value::Number(value) if value >= 0.0 => value as usize,
+                        Value::Number(_) => return Err("Circle radius cannot be negative".into()),
+                        _ => return Err("CIRCLE radius must be a number".into()),
+                    };
+                    graphics.push(Command::Circle { radius });
+                    pc += 1;
+                }
+                InstructionCode::DrawRectangle { width, height } => {
+                    let width = self.resolve(width)?;
+                    let height = self.resolve(height)?;
+                    let (width, height) = match (width, height) {
+                        (Value::Number(w), Value::Number(h)) if w >= 0.0 && h >= 0.0 => {
+                            (w as usize, h as usize)
+                        }
+                        (Value::Number(_), Value::Number(_)) => {
+                            return Err("Rectangle size cannot be negative".into())
+                        }
+                        _ => return Err("RECTANGLE size must use numbers".into()),
+                    };
+                    graphics.push(Command::Rectangle { width, height });
+                    pc += 1;
+                }
                 InstructionCode::Return => {
                     let frame = self
                         .call_stack
@@ -164,6 +191,7 @@ impl Vm {
             }
         }
 
+        crate::graphics::show(&graphics)?;
         Ok(())
     }
 
