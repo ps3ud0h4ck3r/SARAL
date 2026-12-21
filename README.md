@@ -51,6 +51,12 @@ SARAL v0.1 supports:
 - `OBJECT name`
 - `POSITION name AT x y`
 - `MOVE name TO x y`
+- `SPRITE name "path/to/image.png"`
+- `BACKGROUND "path/to/image.png"`
+- `SOUND "path/to/sound.wav"`
+- `MUSIC "path/to/music.ogg"`
+- `STOP MUSIC`
+- `SCENE name:`
 - numbers, strings, and booleans
 - arithmetic and comparison operators
 - variables
@@ -142,6 +148,16 @@ cargo build --release
 - [ ] Error panel
 - [ ] Debugger
 - [ ] Build EXE button
+
+### Phase 6, Game assets
+- [x] Sprite asset loading
+- [x] PNG / JPEG / BMP / WebP image decoding
+- [x] Sprite rendering
+- [x] Background images
+- [x] Sound asset references
+- [x] Music asset references
+- [x] Scene blocks
+- [x] Asset pipeline through AST, IR, bytecode, and VM
 
 ### Phase 5, Native compilation
 - [ ] Shared SARAL IR
