@@ -275,3 +275,28 @@ fn parses_and_compiles_drawing() {
         .iter()
         .any(|i| matches!(i, bytecode::InstructionCode::DrawRectangle { .. })));
 }
+
+
+#[test]
+fn parses_and_compiles_animation_controls() {
+    let source = "REPEAT 3 TIMES:\n    CLEAR SCREEN\n    DRAW CIRCLE 30 AT 100 200\n    WAIT 16\n";
+    let ast = parser::parse(&lexer::lex(source)).expect("animation should parse");
+    let ir = lower::lower(&ast);
+    assert!(ir
+        .instructions
+        .iter()
+        .any(|i| matches!(i, ir::Instruction::ClearScreen)));
+    assert!(ir
+        .instructions
+        .iter()
+        .any(|i| matches!(i, ir::Instruction::Wait(_))));
+    let bytecode = bytecode::compile(&ir).expect("animation should compile");
+    assert!(bytecode
+        .instructions
+        .iter()
+        .any(|i| matches!(i, bytecode::InstructionCode::ClearScreen)));
+    assert!(bytecode
+        .instructions
+        .iter()
+        .any(|i| matches!(i, bytecode::InstructionCode::Wait(_))));
+}
