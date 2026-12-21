@@ -1,79 +1,147 @@
 # SARAL
 
-SARAL is a beginner-first programming language designed to make real programming feel simple.
+**SARAL** is a beginner-first programming language designed to make programming feel simple.
 
-The goal is to give students a language that is approachable like SQL while still being powerful enough to create games, bots, quizzes, mathematical projects, animations, calculators, and interactive applications.
-
-Source files use the .srl extension.
+Source files use the **`.srl`** extension.
 
 ## Vision
 
-.srl -> Lexer -> Parser -> AST -> SARAL IR -> Live Runtime / Native Compiler -> Preview / .exe
+SARAL is designed for students in Classes 6 to 8, while still being capable of building real projects such as calculators, quizzes, animations, games, bots, and educational applications.
+
+The long-term architecture is:
+
+```text
+.srl source
+   |
+ Lexer
+   |
+ Parser
+   |
+ AST
+   |
+ SARAL IR
+   |
+ Live Runtime / Native Compiler
+   |
+ Preview / .exe
+```
 
 The same SARAL program should ultimately power both the live preview in SARAL Studio and standalone Windows executables.
 
-## Current status
+## Current language features
 
-SARAL 0.1 contains the first compiler foundation:
+SARAL v0.1 supports:
 
-- Lexer
-- Parser
-- AST
-- Interpreter
-- SHOW
-- SET
-- IF / ELSE
-- Arithmetic
-- Comparisons
-- Strings
-- Numbers
-- Booleans
+- `SHOW`
+- `SET`
+- `ASK`
+- `ANSWER`
+- `CALCULATE`
+- `IF / ELSE`
+- `REPEAT n TIMES`
+- numbers, strings, and booleans
+- arithmetic and comparison operators
+- variables
+- Python-like indentation for blocks
+- `#` comments
+- typed equality
+
+Example:
+
+```srl
+SHOW "Hello, SARAL!"
+
+SET marks = 87
+
+IF marks >= 75:
+    SHOW "Very Good"
+ELSE:
+    SHOW "Keep Practicing"
+
+REPEAT 3 TIMES:
+    SHOW "Learning SARAL"
+
+CALCULATE 25 + 15 * 2
+```
+
+Input:
+
+```srl
+ASK "What is your name? "
+SET name = ANSWER
+SHOW "Hello, " + name
+```
 
 ## Run
 
 Install Rust, then run:
 
-    cargo run -- run examples/hello.srl
+```bash
+cargo run -- run examples/hello.srl
+cargo run -- run examples/core.srl
+```
 
-Expected output:
+Build the CLI:
 
-    Hello, SARAL!
-    Welcome, Student
+```bash
+cargo build --release
+```
 
 ## Roadmap
 
-Phase 1:
-- Lexer
-- Parser
-- AST
-- Interpreter
-- Variables
-- Conditions
-- ASK / input
-- REPEAT
-- CALCULATE
-- Better diagnostics
+### Phase 1, Core language
+- [x] Lexer
+- [x] Parser
+- [x] AST
+- [x] Interpreter
+- [x] Variables
+- [x] Conditions
+- [x] Arithmetic
+- [x] Input
+- [x] Repeat loops
+- [x] Indentation-based blocks
+- [x] Comments
+- [ ] Functions
+- [ ] Lists
+- [ ] Better diagnostics
+- [ ] Automated test suite
 
-Phase 2:
-- Functions
-- Lists
-- Better type system
-- SARAL IR
-- Bytecode runtime
+### Phase 2, SARAL runtime
+- [ ] SARAL IR
+- [ ] Bytecode or VM
+- [ ] Debugger
+- [ ] Live execution API
+- [ ] Hot reload
 
-Phase 3:
-- Live runtime
-- Graphics
-- Games
-- Animation
-- Bots
-- Quizzes
+### Phase 3, Creative programming
+- [ ] Graphics
+- [ ] Drawing
+- [ ] Animation
+- [ ] Game primitives
+- [ ] Quizzes
+- [ ] Bot primitives
 
-Phase 4:
-- SARAL Studio
-- Hot reload
-- Debugger
-- Native Windows .exe builds
+### Phase 4, SARAL Studio
+- [ ] Code editor
+- [ ] Live runtime preview
+- [ ] Console
+- [ ] Variables panel
+- [ ] Error panel
+- [ ] Debugger
+- [ ] Build EXE button
+
+### Phase 5, Native compilation
+- [ ] Shared SARAL IR
+- [ ] Native Windows executable output
+- [ ] Bundled runtime
+- [ ] Linux support
+- [ ] Web target
+
+## Philosophy
+
+**SARAL should make the first programming experience feel obvious.**
+
+Students should spend their time thinking about what they want to build, not fighting punctuation and boilerplate.
 
 ## License
 
