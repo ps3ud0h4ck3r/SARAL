@@ -122,4 +122,3 @@ impl std::fmt::Display for InstructionCode {
         }
     }
 }
-
