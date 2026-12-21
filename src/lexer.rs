@@ -19,6 +19,9 @@ pub enum Token {
     Circle,
     Rectangle,
     At,
+    Clear,
+    Screen,
+    Wait,
     Identifier(String),
     Number(f64),
     String(String),
@@ -227,6 +230,9 @@ fn lex_line(line: &str, tokens: &mut Vec<Token>) {
                     "CIRCLE" => Token::Circle,
                     "RECTANGLE" => Token::Rectangle,
                     "AT" => Token::At,
+                    "CLEAR" => Token::Clear,
+                    "SCREEN" => Token::Screen,
+                    "WAIT" => Token::Wait,
                     _ => Token::Identifier(word),
                 });
             }
