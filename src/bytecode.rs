@@ -77,6 +77,12 @@ pub enum InstructionCode {
     Restart,
     Random { destination: usize, max: Operand },
     Touches { destination: usize, left: String, right: String },
+    Sprite { name: String, path: Operand },
+    Background { path: Operand },
+    Sound { path: Operand },
+    Music { path: Operand },
+    StopMusic,
+    SceneStart { name: String },
     Return,
 }
 
@@ -214,6 +220,12 @@ pub fn compile(ir: &IrProgram) -> Result<Program, String> {
                 x: x.clone(),
                 y: y.clone(),
             },
+            Instruction::Sprite { name, path } => InstructionCode::Sprite { name: name.clone(), path: path.clone() },
+            Instruction::Background { path } => InstructionCode::Background { path: path.clone() },
+            Instruction::Sound { path } => InstructionCode::Sound { path: path.clone() },
+            Instruction::Music { path } => InstructionCode::Music { path: path.clone() },
+            Instruction::StopMusic => InstructionCode::StopMusic,
+            Instruction::SceneStart { name } => InstructionCode::SceneStart { name: name.clone() },
             Instruction::Return => InstructionCode::Return,
             Instruction::Label(_) => continue,
         };
@@ -315,6 +327,12 @@ impl std::fmt::Display for InstructionCode {
             InstructionCode::Restart => write!(f, "RESTART"),
             InstructionCode::Random { destination, max } => write!(f, "%{} = RANDOM {}", destination, max),
             InstructionCode::Touches { destination, left, right } => write!(f, "%{} = TOUCHES {} {}", destination, left, right),
+            InstructionCode::Sprite { name, path } => write!(f, "SPRITE {} {}", name, path),
+            InstructionCode::Background { path } => write!(f, "BACKGROUND {}", path),
+            InstructionCode::Sound { path } => write!(f, "SOUND {}", path),
+            InstructionCode::Music { path } => write!(f, "MUSIC {}", path),
+            InstructionCode::StopMusic => write!(f, "STOP MUSIC"),
+            InstructionCode::SceneStart { name } => write!(f, "SCENE {}", name),
             InstructionCode::Return => write!(f, "RETURN"),
         }
     }
