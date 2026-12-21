@@ -8,8 +8,15 @@ pub fn lower(program: &AstProgram) -> Program {
         next_label: 0,
     };
 
-    let has_functions = program.statements.iter().any(|s| matches!(s, Statement::Function { .. }));
-    let end_functions = if has_functions { Some(lowerer.label()) } else { None };
+    let has_functions = program
+        .statements
+        .iter()
+        .any(|s| matches!(s, Statement::Function { .. }));
+    let end_functions = if has_functions {
+        Some(lowerer.label())
+    } else {
+        None
+    };
 
     for statement in &program.statements {
         if !matches!(statement, Statement::Function { .. }) {
