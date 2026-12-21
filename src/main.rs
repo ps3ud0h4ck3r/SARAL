@@ -83,6 +83,8 @@ fn print_usage() {
     eprintln!("SARAL 0.2.0");
     eprintln!("Usage:");
     eprintln!("  saral run <file.srl>    Run a SARAL program");
-    eprintln!("  saral ir <file.srl>     Show SARAL IR
-  saral bytecode <file.srl> Show compiled bytecode");
+    eprintln!(
+        "  saral ir <file.srl>     Show SARAL IR
+  saral bytecode <file.srl> Show compiled bytecode"
+    );
 }
