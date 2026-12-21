@@ -52,6 +52,18 @@ impl Vm {
                     self.temporaries.insert(*destination, value);
                     pc += 1;
                 }
+                InstructionCode::KeyPressed { destination, key } => {
+                    let key_name = match self.resolve(key)? {
+                        Value::String(value) => value,
+                        _ => return Err("KEY PRESSED requires a key name string".into()),
+                    };
+                    if graphics.is_none() {
+                        graphics = Some(crate::graphics::Runtime::new()?);
+                    }
+                    let pressed = graphics.as_mut().unwrap().key_pressed(&key_name)?;
+                    self.temporaries.insert(*destination, Value::Boolean(pressed));
+                    pc += 1;
+                }
                 InstructionCode::MakeList { destination, items } => {
                     let values = items
                         .iter()
