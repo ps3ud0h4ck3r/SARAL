@@ -201,6 +201,13 @@ impl Lowerer {
                     arguments,
                 });
             }
+            Statement::ClearScreen => {
+                self.instructions.push(Instruction::ClearScreen);
+            }
+            Statement::Wait(expr) => {
+                let value = self.lower_expr(expr);
+                self.instructions.push(Instruction::Wait(value));
+            }
             Statement::DrawCircle { radius, x, y } => {
                 let radius = self.lower_expr(radius);
                 let x = self.lower_expr(x);
