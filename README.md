@@ -45,6 +45,7 @@ SARAL v0.1 supports:
 - `REPEAT n TIMES`\n- `DRAW CIRCLE radius AT x y`\n- `DRAW RECTANGLE width height AT x y`
 - `CLEAR SCREEN`
 - `WAIT milliseconds`
+- `KEY PRESSED "key"`
 - numbers, strings, and booleans
 - arithmetic and comparison operators
 - variables
@@ -123,6 +124,7 @@ cargo build --release
 - [x] Graphics
 - [x] Drawing
 - [x] Animation
+- [x] Keyboard input
 - [ ] Game primitives
 - [ ] Quizzes
 - [ ] Bot primitives
