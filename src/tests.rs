@@ -276,7 +276,6 @@ fn parses_and_compiles_drawing() {
         .any(|i| matches!(i, bytecode::InstructionCode::DrawRectangle { .. })));
 }
 
-
 #[test]
 fn parses_and_compiles_animation_controls() {
     let source = "REPEAT 3 TIMES:\n    CLEAR SCREEN\n    DRAW CIRCLE 30 AT 100 200\n    WAIT 16\n";
