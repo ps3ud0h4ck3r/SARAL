@@ -85,7 +85,7 @@ impl<'a> Parser<'a> {
                 Ok(Statement::Options(options))
             }
             Token::Answer => Ok(Statement::QuizAnswer(self.parse_expression(0)?)),
-            Token::Score => Ok(Statement::QuizScore(self.parse_expression(0)?)),
+            Token::Points => Ok(Statement::QuizScore(self.parse_expression(0)?)),
             Token::Timer => Ok(Statement::QuizTimer(self.parse_expression(0)?)),
             Token::Randomize => Ok(Statement::QuizRandomize),
             Token::Flashcard => {
