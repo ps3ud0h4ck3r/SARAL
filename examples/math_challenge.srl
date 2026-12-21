@@ -1,10 +1,31 @@
-SHOW "Math Challenge"
-ASK "What is 12 * 8? "
-SET answer = ANSWER
+# SARAL Phase 10, Mathematics
 
-IF answer == "96":
-    SHOW "Correct!"
-ELSE:
-    SHOW "Keep practicing."
+SHOW "SARAL Mathematics"
 
 CALCULATE 25 + 15 * 2
+CALCULATE (25 + 15) * 2
+CALCULATE 2 ^ 8
+
+CALCULATE SQRT(144)
+CALCULATE SIN(PI() / 2)
+CALCULATE DEGREES(PI())
+
+SET marks = [78, 85, 91, 67, 88]
+SHOW MEAN(marks)
+SHOW MEDIAN(marks)
+SHOW MODE([2, 3, 3, 4, 5])
+SHOW MIN(marks)
+SHOW MAX(marks)
+SHOW RANGE(marks)
+SHOW SUM(marks)
+
+SHOW AREA_CIRCLE(7)
+SHOW AREA_RECTANGLE(10, 5)
+SHOW PERIMETER_RECTANGLE(10, 5)
+SHOW DISTANCE(0, 0, 3, 4)
+SHOW PYTHAGORAS(3, 4)
+
+SOLVE 3 * x + 2 = x + 10
+SHOW "The solved value is " + x
+
+GRAPH [0, 1, 2, 3, 4] [0, 1, 4, 9]
