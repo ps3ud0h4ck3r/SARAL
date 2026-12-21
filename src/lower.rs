@@ -27,10 +27,15 @@ pub fn lower(program: &AstProgram) -> Program {
     if let Some(end) = end_functions {
         lowerer.instructions.push(Instruction::Jump { target: end });
         for statement in &program.statements {
-            if let Statement::Function { name, body, .. } = statement {
-                lowerer
-                    .instructions
-                    .push(Instruction::FunctionStart { name: name.clone() });
+            if let Statement::Function {
+                name,
+                parameters,
+                body,
+            } = statement {
+                lowerer.instructions.push(Instruction::FunctionStart {
+                    name: name.clone(),
+                    parameters: parameters.clone(),
+                });
                 for statement in body {
                     lowerer.lower_statement(statement);
                 }
@@ -126,9 +131,12 @@ impl Lowerer {
                 self.instructions.push(Instruction::Jump { target: start });
                 self.instructions.push(Instruction::Label(end));
             }
-            Statement::Call { name, .. } => {
-                self.instructions
-                    .push(Instruction::Call { name: name.clone() });
+            Statement::Call { name, arguments } => {
+                let arguments = arguments.iter().map(|arg| self.lower_expr(arg)).collect();
+                self.instructions.push(Instruction::Call {
+                    name: name.clone(),
+                    arguments,
+                });
             }
             Statement::Function { .. } => {}
             Statement::If {
