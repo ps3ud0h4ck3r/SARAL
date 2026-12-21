@@ -331,7 +331,8 @@ impl Lowerer {
                 }
             }
             Statement::UserSays { phrase, body } => {
-                let id = self.next_label();
+                let id = self.next_event;
+                self.next_event += 1;
                 let phrase = self.lower_expr(phrase);
                 self.instructions.push(Instruction::UserSaysHandler { id, phrase });
                 for statement in body {
