@@ -113,6 +113,7 @@ pub enum Instruction {
     SceneStart { name: String },
     EventStart { id: usize, kind: EventKind },
     Emit(Operand),
+    EventReturn,
     Return,
 }
 
