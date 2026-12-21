@@ -3,8 +3,8 @@ use std::io::{self, Write};
 
 use crate::ast::BinaryOperator;
 use crate::bytecode::{InstructionCode, Program};
-use crate::ir::Value;
 use crate::graphics::Command;
+use crate::ir::Value;
 
 pub fn run(program: &Program) -> Result<(), String> {
     let mut vm = Vm {
