@@ -129,6 +129,10 @@ pub enum Statement {
     QuizRandomize,
     Flashcard { front: Expr, back: Expr },
     Lesson { name: Expr, body: Vec<Statement> },
+    Bot { name: Expr, body: Vec<Statement> },
+    UserSays { phrase: Expr, body: Vec<Statement> },
+    Reply(Expr),
+    Remember { name: String, value: Expr },
 }
 
 #[derive(Debug, Clone, PartialEq)]
