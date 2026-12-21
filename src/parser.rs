@@ -6,18 +6,25 @@ pub fn parse(tokens: &[Token]) -> Result<Program, String> {
     Ok(Program { statements: parser.parse_statements(false)? })
 }
 
-struct Parser<'a> { tokens: &'a [Token], current: usize }
+struct Parser<'a> {
+    tokens: &'a [Token],
+    current: usize,
+}
 
 impl<'a> Parser<'a> {
     fn parse_statements(&mut self, stop_at_else: bool) -> Result<Vec<Statement>, String> {
         let mut statements = Vec::new();
+
         while !self.is_at_end() {
             self.skip_newlines();
-            if stop_at_else && self.check(&Token::Else) { break; }
+            if self.check(&Token::Dedent) || (stop_at_else && self.check(&Token::Else)) {
+                break;
+            }
             if self.is_at_end() { break; }
             statements.push(self.parse_statement()?);
             self.skip_newlines();
         }
+
         Ok(statements)
     }
 
@@ -29,23 +36,43 @@ impl<'a> Parser<'a> {
                     Token::Identifier(name) => name.clone(),
                     _ => return Err("Expected a variable name after SET".into()),
                 };
-                self.consume(Token::Equal, "Expected '=' after variable name")?;
+                self.consume(&Token::Equal, "Expected '=' after variable name")?;
                 Ok(Statement::Set { name, value: self.parse_expression(0)? })
+            }
+            Token::Ask => Ok(Statement::Ask(self.parse_expression(0)?)),
+            Token::Calculate => Ok(Statement::Calculate(self.parse_expression(0)?)),
+            Token::Repeat => {
+                let count = self.parse_expression(0)?;
+                self.consume(&Token::Times, "Expected TIMES after REPEAT count")?;
+                self.parse_block("REPEAT")?;
+                let body = self.parse_statements(false)?;
+                self.consume(&Token::Dedent, "Expected an indented block after REPEAT")?;
+                Ok(Statement::Repeat { count, body })
             }
             Token::If => {
                 let condition = self.parse_expression(0)?;
-                self.consume(Token::Colon, "Expected ':' after IF condition")?;
-                self.skip_newlines();
+                self.consume(&Token::Colon, "Expected ':' after IF condition")?;
+                self.parse_block("IF")?;
                 let then_branch = self.parse_statements(true)?;
-                let else_branch = if self.match_token(&Token::Else) {
-                    self.consume(Token::Colon, "Expected ':' after ELSE")?;
-                    self.skip_newlines();
-                    self.parse_statements(false)?
-                } else { Vec::new() };
+                self.consume(&Token::Dedent, "Expected an indented block after IF")?;
+
+                let mut else_branch = Vec::new();
+                if self.match_token(&Token::Else) {
+                    self.consume(&Token::Colon, "Expected ':' after ELSE")?;
+                    self.parse_block("ELSE")?;
+                    else_branch = self.parse_statements(false)?;
+                    self.consume(&Token::Dedent, "Expected an indented block after ELSE")?;
+                }
+
                 Ok(Statement::If { condition, then_branch, else_branch })
             }
             token => Err(format!("Unexpected token: {:?}", token)),
         }
+    }
+
+    fn parse_block(&mut self, keyword: &str) -> Result<(), String> {
+        self.skip_newlines();
+        self.consume(&Token::Indent, &format!("Expected an indented block after {}", keyword))
     }
 
     fn parse_expression(&mut self, min_precedence: u8) -> Result<Expr, String> {
@@ -55,38 +82,61 @@ impl<'a> Parser<'a> {
             Token::True => Expr::Boolean(true),
             Token::False => Expr::Boolean(false),
             Token::Identifier(v) => Expr::Identifier(v.clone()),
+            Token::Answer => Expr::Identifier("ANSWER".into()),
             token => return Err(format!("Expected an expression, found {:?}", token)),
         };
 
         loop {
             let (operator, precedence) = match self.peek() {
-                Token::Plus => (BinaryOperator::Add, 4), Token::Minus => (BinaryOperator::Subtract, 4),
-                Token::Star => (BinaryOperator::Multiply, 5), Token::Slash => (BinaryOperator::Divide, 5),
-                Token::Percent => (BinaryOperator::Modulo, 5), Token::EqualEqual => (BinaryOperator::Equal, 2),
-                Token::NotEqual => (BinaryOperator::NotEqual, 2), Token::Greater => (BinaryOperator::Greater, 3),
-                Token::GreaterEqual => (BinaryOperator::GreaterEqual, 3), Token::Less => (BinaryOperator::Less, 3),
-                Token::LessEqual => (BinaryOperator::LessEqual, 3), _ => break,
+                Token::Plus => (BinaryOperator::Add, 4),
+                Token::Minus => (BinaryOperator::Subtract, 4),
+                Token::Star => (BinaryOperator::Multiply, 5),
+                Token::Slash => (BinaryOperator::Divide, 5),
+                Token::Percent => (BinaryOperator::Modulo, 5),
+                Token::EqualEqual => (BinaryOperator::Equal, 2),
+                Token::NotEqual => (BinaryOperator::NotEqual, 2),
+                Token::Greater => (BinaryOperator::Greater, 3),
+                Token::GreaterEqual => (BinaryOperator::GreaterEqual, 3),
+                Token::Less => (BinaryOperator::Less, 3),
+                Token::LessEqual => (BinaryOperator::LessEqual, 3),
+                _ => break,
             };
+
             if precedence < min_precedence { break; }
             self.advance();
             let right = self.parse_expression(precedence + 1)?;
-            left = Expr::Binary { left: Box::new(left), operator, right: Box::new(right) };
+            left = Expr::Binary {
+                left: Box::new(left),
+                operator,
+                right: Box::new(right),
+            };
         }
+
         Ok(left)
     }
 
-    fn skip_newlines(&mut self) { while self.check(&Token::Newline) { self.current += 1; } }
+    fn skip_newlines(&mut self) {
+        while self.check(&Token::Newline) {
+            self.current += 1;
+        }
+    }
 
-    fn consume(&mut self, expected: Token, message: &str) -> Result<(), String> {
-        if std::mem::discriminant(self.peek()) == std::mem::discriminant(&expected) {
-            self.current += 1; Ok(())
-        } else { Err(message.into()) }
+    fn consume(&mut self, expected: &Token, message: &str) -> Result<(), String> {
+        if std::mem::discriminant(self.peek()) == std::mem::discriminant(expected) {
+            self.current += 1;
+            Ok(())
+        } else {
+            Err(message.into())
+        }
     }
 
     fn match_token(&mut self, expected: &Token) -> bool {
         if std::mem::discriminant(self.peek()) == std::mem::discriminant(expected) {
-            self.current += 1; true
-        } else { false }
+            self.current += 1;
+            true
+        } else {
+            false
+        }
     }
 
     fn check(&self, expected: &Token) -> bool {
@@ -95,7 +145,9 @@ impl<'a> Parser<'a> {
 
     fn advance(&mut self) -> &Token {
         let token = &self.tokens[self.current];
-        if !matches!(token, Token::Eof) { self.current += 1; }
+        if !matches!(token, Token::Eof) {
+            self.current += 1;
+        }
         token
     }
 
