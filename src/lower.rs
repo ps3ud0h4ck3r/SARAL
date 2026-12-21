@@ -227,8 +227,8 @@ impl Lowerer {
                 let min_y = self.lower_expr(min_y); let max_y = self.lower_expr(max_y);
                 self.instructions.push(Instruction::Boundary { name: name.clone(), min_x, max_x, min_y, max_y });
             }
-            Statement::Score(value) => self.instructions.push(Instruction::Score(self.lower_expr(value))),
-            Statement::Lives(value) => self.instructions.push(Instruction::Lives(self.lower_expr(value))),
+            Statement::Score(value) => { let value = self.lower_expr(value); self.instructions.push(Instruction::Score(value)); }
+            Statement::Lives(value) => { let value = self.lower_expr(value); self.instructions.push(Instruction::Lives(value)); }
             Statement::GameOver => self.instructions.push(Instruction::GameOver),
             Statement::Restart => self.instructions.push(Instruction::Restart),
             Statement::Move { name, x, y } => {
@@ -279,11 +279,11 @@ impl Lowerer {
                 });
             }
             Statement::Sprite { name, path } => {
-                self.instructions.push(Instruction::Sprite { name: name.clone(), path: self.lower_expr(path) });
+                let path = self.lower_expr(path); self.instructions.push(Instruction::Sprite { name: name.clone(), path });
             }
-            Statement::Background { path } => self.instructions.push(Instruction::Background { path: self.lower_expr(path) }),
-            Statement::Sound { path } => self.instructions.push(Instruction::Sound { path: self.lower_expr(path) }),
-            Statement::Music { path } => self.instructions.push(Instruction::Music { path: self.lower_expr(path) }),
+            Statement::Background { path } => { let path = self.lower_expr(path); self.instructions.push(Instruction::Background { path }); }
+            Statement::Sound { path } => { let path = self.lower_expr(path); self.instructions.push(Instruction::Sound { path }); }
+            Statement::Music { path } => { let path = self.lower_expr(path); self.instructions.push(Instruction::Music { path }); }
             Statement::StopMusic => self.instructions.push(Instruction::StopMusic),
             Statement::Scene { name, body } => {
                 self.instructions.push(Instruction::SceneStart { name: name.clone() });
