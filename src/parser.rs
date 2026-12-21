@@ -112,6 +112,21 @@ impl<'a> Parser<'a> {
                 let y = self.parse_expression(0)?;
                 Ok(Statement::Position { name, x, y })
             }
+            Token::Velocity => {
+                let name = match self.advance() { Token::Identifier(name) => name.clone(), _ => return Err("Expected an entity name after VELOCITY".into()) };
+                let x = self.parse_expression(0)?; let y = self.parse_expression(0)?;
+                Ok(Statement::Velocity { name, x, y })
+            }
+            Token::Boundary => {
+                let name = match self.advance() { Token::Identifier(name) => name.clone(), _ => return Err("Expected an entity name after BOUNDARY".into()) };
+                let min_x = self.parse_expression(0)?; let max_x = self.parse_expression(0)?;
+                let min_y = self.parse_expression(0)?; let max_y = self.parse_expression(0)?;
+                Ok(Statement::Boundary { name, min_x, max_x, min_y, max_y })
+            }
+            Token::Score => Ok(Statement::Score(self.parse_expression(0)?)),
+            Token::Lives => Ok(Statement::Lives(self.parse_expression(0)?)),
+            Token::GameOver => Ok(Statement::GameOver),
+            Token::Restart => Ok(Statement::Restart),
             Token::Move => {
                 let name = match self.advance() {
                     Token::Identifier(name) => name.clone(),
@@ -255,6 +270,7 @@ impl<'a> Parser<'a> {
                 Expr::KeyPressed(Box::new(self.parse_expression(0)?))
             }
             Token::Identifier(v) => Expr::Identifier(v.clone()),
+            Token::Random => Expr::Random(Box::new(self.parse_expression(0)?)),
             Token::Answer => Expr::Identifier("ANSWER".into()),
             Token::LeftBracket => {
                 let mut items = Vec::new();
@@ -273,6 +289,12 @@ impl<'a> Parser<'a> {
         };
 
         loop {
+            if self.match_token(&Token::Touches) {
+                let right = match self.advance() { Token::Identifier(name) => name.clone(), _ => return Err("Expected an entity name after TOUCHES".into()) };
+                let left = match left { Expr::Identifier(name) => name, _ => return Err("TOUCHES requires an entity name on the left".into()) };
+                left = Expr::Touches { left, right };
+                continue;
+            }
             if self.match_token(&Token::LeftBracket) {
                 let index = self.parse_expression(0)?;
                 self.consume(&Token::RightBracket, "Expected ']' after list index")?;
