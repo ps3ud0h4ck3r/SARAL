@@ -191,3 +191,7 @@ fn print_help() {
     eprintln!("  saral --version                   Show SARAL version");
     eprintln!("  saral --help                      Show this help");
 }
+
+mod game2d;
+mod media;
+mod os_integration;
