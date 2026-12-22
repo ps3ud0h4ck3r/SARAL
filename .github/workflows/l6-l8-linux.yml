@@ -1,0 +1,49 @@
+name: SARAL L6 L7 L8 Linux Platform Verification
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  platform-linux:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          toolchain: stable
+      - name: Install Linux audio utility
+        run: sudo apt-get update && sudo apt-get install -y alsa-utils
+      - name: Release build
+        run: cargo build --release
+      - name: Full test suite
+        run: cargo test --all-targets
+      - name: L6 game engine verification
+        shell: bash
+        run: |
+          set -euo pipefail
+          grep -q 'pub mod game2d;' src/lib.rs
+          grep -q 'pub mod graphics;' src/lib.rs
+          grep -q 'pub struct GameWorld' src/game2d.rs
+          grep -q 'pub fn collides' src/game2d.rs
+      - name: L7 audio verification
+        shell: bash
+        run: |
+          set -euo pipefail
+          aplay --version
+          grep -q 'pub struct AudioClip' src/media.rs
+          grep -q 'pub fn play_wav' src/media.rs
+          cargo test media::tests::parses_pcm_wav_metadata -- --exact
+      - name: L8 filesystem networking OS verification
+        shell: bash
+        run: |
+          set -euo pipefail
+          grep -q 'pub mod os_integration;' src/lib.rs
+          grep -q 'pub fn project_list' src/os_integration.rs
+          grep -q 'pub fn http_get' src/os_integration.rs
+          grep -q 'pub fn run_program' src/os_integration.rs
+          cargo test os_integration::tests::local_http_get_works -- --exact
+          cargo test os_integration::tests::runs_system_command -- --exact
+      - name: Verify native binary
+        run: file target/release/saral
