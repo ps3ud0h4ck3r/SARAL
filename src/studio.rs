@@ -14,7 +14,7 @@ const HEIGHT: usize = 700;
 
 fn main() {
     let smoke = std::env::args().any(|arg| arg == "--smoke");
-    let project = std::env::args().find(|arg| arg != "--smoke").unwrap_or_else(|| "saral-project".into());
+    let project = std::env::args().skip(1).find(|arg| arg != "--smoke").unwrap_or_else(|| "saral-project".into());
     let root = PathBuf::from(&project);
     fs::create_dir_all(&root).expect("could not create project directory");
     let source_path = root.join("main.srl");
