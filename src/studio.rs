@@ -13,7 +13,8 @@ const WIDTH: usize = 1100;
 const HEIGHT: usize = 700;
 
 fn main() {
-    let project = std::env::args().nth(1).unwrap_or_else(|| "saral-project".into());
+    let smoke = std::env::args().any(|arg| arg == "--smoke");
+    let project = std::env::args().find(|arg| arg != "--smoke").unwrap_or_else(|| "saral-project".into());
     let root = PathBuf::from(&project);
     fs::create_dir_all(&root).expect("could not create project directory");
     let source_path = root.join("main.srl");
@@ -29,6 +30,12 @@ fn main() {
     let mut source = fs::read_to_string(&source_path).unwrap_or_default();
     let mut output = String::from("Ready. F5 Run, F6 Check, F7 Build, Ctrl+S Save, Esc Quit.");
     let mut cursor = source.len();
+
+    if smoke {
+        draw(&mut buffer, &source, &output);
+        window.update_with_buffer(&buffer, WIDTH, HEIGHT).expect("render failed");
+        return;
+    }
 
     while window.is_open() && !window.is_key_down(Key::Escape) {
         if window.is_key_pressed(Key::F5, KeyRepeat::No) {
