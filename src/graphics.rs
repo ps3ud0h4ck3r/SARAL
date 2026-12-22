@@ -216,6 +216,9 @@ mod tests {
 
     #[test]
     fn window_can_open_and_present() {
+        if std::env::var_os("DISPLAY").is_none() && cfg!(target_os = "linux") {
+            return;
+        }
         let mut runtime = Runtime::new().expect("Linux window runtime should initialize");
         runtime.clear();
         runtime.draw(Command::Rectangle { width: 40, height: 40, x: 100, y: 100 });
