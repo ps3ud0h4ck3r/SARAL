@@ -1,0 +1,58 @@
+name: SARAL L9 L10 L11 Linux Studio Packaging and Distro Verification
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  studio-and-packaging:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Install Linux desktop and packaging dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y xvfb dpkg-dev
+      - name: Build compiler and Studio
+        run: cargo build --release --bins
+      - name: Studio smoke test
+        run: xvfb-run -a ./target/release/saral-studio --smoke /tmp/saral-studio-smoke
+      - name: CLI integration from Studio project
+        run: |
+          ./target/release/saral run /tmp/saral-studio-smoke/main.srl
+          ./target/release/saral check /tmp/saral-studio-smoke/main.srl
+      - name: Build Linux packages
+        run: packaging/build-linux.sh
+      - name: Verify Linux packages
+        run: packaging/test-package.sh
+      - name: Upload packages
+        uses: actions/upload-artifact@v4
+        with:
+          name: saral-linux-packages
+          path: dist/*
+          if-no-files-found: error
+
+  distro-build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: debian-bookworm
+            image: debian:bookworm
+            install: apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y build-essential curl pkg-config libx11-dev libxrandr-dev libxinerama-dev libxcursor-dev libxi-dev
+          - name: fedora
+            image: fedora:latest
+            install: dnf -y install gcc gcc-c++ make curl pkg-config libX11-devel libXrandr-devel libXinerama-devel libXcursor-devel libXi-devel
+          - name: archlinux
+            image: archlinux:latest
+            install: pacman -Sy --noconfirm base-devel curl pkgconf libx11 libxrandr libxinerama libxcursor libxi
+    runs-on: ubuntu-latest
+    name: distro-${{ matrix.name }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Cross-distro build
+        run: |
+          set -euo pipefail
+          docker run --rm             -v "$PWD:/src"             -w /src             "${{ matrix.image }}"             bash -lc '${{ matrix.install }} && curl --proto "=https" --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal && . "$HOME/.cargo/env" && rustc --version && cargo --version && cargo build --release --bins && cargo test --all-targets'
