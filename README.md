@@ -82,3 +82,6 @@ Native Rust compilation still requires a machine with `rustc` and `cargo` instal
 ## License
 
 MIT
+
+
+L2 native build gate enabled.
