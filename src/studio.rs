@@ -157,3 +157,22 @@ fn glyph_pattern(ch: char) -> [u8;7] {
         _ => [31,1,2,4,8,0,8],
     }
 }
+
+fn key_to_char(key: Key, shift: bool) -> Option<char> {
+    let ch = match key {
+        Key::A => 'a', Key::B => 'b', Key::C => 'c', Key::D => 'd', Key::E => 'e',
+        Key::F => 'f', Key::G => 'g', Key::H => 'h', Key::I => 'i', Key::J => 'j',
+        Key::K => 'k', Key::L => 'l', Key::M => 'm', Key::N => 'n', Key::O => 'o',
+        Key::P => 'p', Key::Q => 'q', Key::R => 'r', Key::S => 's', Key::T => 't',
+        Key::U => 'u', Key::V => 'v', Key::W => 'w', Key::X => 'x', Key::Y => 'y', Key::Z => 'z',
+        Key::Key0 => '0', Key::Key1 => '1', Key::Key2 => '2', Key::Key3 => '3',
+        Key::Key4 => '4', Key::Key5 => '5', Key::Key6 => '6', Key::Key7 => '7',
+        Key::Key8 => '8', Key::Key9 => '9',
+        Key::Space => ' ',
+        Key::Period => '.', Key::Comma => ',', Key::Minus => '-',
+        Key::Semicolon => ';', Key::Slash => '/', Key::Apostrophe => '"',
+        Key::Backslash => '\\',
+        _ => return None,
+    };
+    if shift && ch.is_ascii_alphabetic() { Some(ch.to_ascii_uppercase()) } else { Some(ch) }
+}
