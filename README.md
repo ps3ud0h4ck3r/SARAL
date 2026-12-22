@@ -51,27 +51,28 @@ The class changes the experience, not the underlying language meaning.
 
 ## CLI
 
+SARAL source files use the `.srl` extension.
+
 ```text
 saral run main.srl
 saral check main.srl
 saral build main.srl
 saral debug main.srl
-saral semantic main.srl
-saral semantic-run main.srl
-saral semantic-ir main.srl
-saral semantic-map main.srl
-saral semantic-trace main.srl
-saral game-engine main.srl
-saral web-engine main.srl
-saral ai-engine main.srl
-saral hardware-engine main.srl
-saral studio MyProject --class 7
-saral classroom
-saral validate
-saral harden
-saral sdk
-saral release
+saral ir main.srl
+saral bytecode main.srl
+saral --version
+saral --help
 ```
+
+Run-time debugging options:
+
+```text
+saral run main.srl --trace
+saral run main.srl --inspect
+saral run main.srl --breakpoint 12
+```
+
+The Linux CLI verifies the complete path from a `.srl` source file through validation, parsing, IR generation, bytecode compilation, and execution.
 
 ## Release status
 
