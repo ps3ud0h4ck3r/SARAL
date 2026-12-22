@@ -29,7 +29,7 @@ pub fn run_with_options(program: &Program, options: crate::debugger::DebugOption
         quiz_randomize: false,
         bot_active: false,
     };
-    vm.execute(program)
+    vm.execute(program, options)
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -73,7 +73,7 @@ struct Vm {
 }
 
 impl Vm {
-    fn execute(&mut self, program: &Program) -> Result<(), String> {
+    fn execute(&mut self, program: &Program, options: crate::debugger::DebugOptions) -> Result<(), String> {
         let mut pc = 0usize;
         let mut graphics: Option<crate::graphics::Runtime> = None;
         let mut event_stack: Vec<usize> = Vec::new();
