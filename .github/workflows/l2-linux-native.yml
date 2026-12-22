@@ -25,9 +25,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          cat > /tmp/hello.srl <<'EOF'
-SHOW "Hello, SARAL!"
-EOF
+          printf '%s\n' 'SHOW "Hello, SARAL!"' > /tmp/hello.srl
           ./target/release/saral run /tmp/hello.srl
           ./target/release/saral ir /tmp/hello.srl
           ./target/release/saral bytecode /tmp/hello.srl
