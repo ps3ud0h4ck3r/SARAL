@@ -19,7 +19,7 @@ fn main() {
     fs::create_dir_all(&root).expect("could not create project directory");
     let source_path = root.join("main.srl");
     if !source_path.exists() {
-        fs::write(&source_path, "SHOW "Hello from SARAL Studio!"\n").expect("could not create main.srl");
+        fs::write(&source_path, "SHOW \"Hello from SARAL Studio!\"\n").expect("could not create main.srl");
     }
 
     let mut window = Window::new("SARAL Studio", WIDTH, HEIGHT, WindowOptions::default())
