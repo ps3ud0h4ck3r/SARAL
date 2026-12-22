@@ -10,6 +10,10 @@ repository = "https://github.com/ps3ud0h4ck3r/SARAL"
 name = "saral"
 path = "src/main.rs"
 
+[[bin]]
+name = "saral-studio"
+path = "src/studio.rs"
+
 [lib]
 name = "saral"
 path = "src/lib.rs"
