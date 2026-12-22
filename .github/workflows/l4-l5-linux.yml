@@ -1,0 +1,49 @@
+name: SARAL L4 L5 Runtime and Linux Window Verification
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  runtime-linux:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          toolchain: stable
+      - name: Compile
+        run: cargo build --release
+      - name: Runtime and input tests
+        run: cargo test --all-targets
+      - name: Verify runtime source integration
+        shell: bash
+        run: |
+          set -euo pipefail
+          grep -q 'pub mod runtime;' src/lib.rs
+          grep -q 'pub mod input;' src/lib.rs
+          grep -q 'RuntimeConfig' src/vm.rs
+          grep -q 'InputKey' src/graphics.rs
+          grep -q 'InputState' src/graphics.rs
+
+  linux-window-input:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Linux window test server
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y xvfb
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          toolchain: stable
+      - name: Compile
+        run: cargo build --release
+      - name: Open Linux window and exercise input runtime
+        shell: bash
+        run: |
+          set -euo pipefail
+          xvfb-run -a cargo test --all-targets graphics::tests::window_can_open_and_present -- --exact --nocapture
+      - name: Verify Linux binary
+        run: file target/release/saral
