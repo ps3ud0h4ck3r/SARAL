@@ -1,0 +1,8 @@
+[Desktop Entry]
+Name=SARAL Studio
+Comment=Create software with SARAL
+Exec=saral-studio %U
+Terminal=false
+Type=Application
+Categories=Development;Education;
+MimeType=text/x-saral;
