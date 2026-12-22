@@ -13,3 +13,6 @@ pub mod stdlib;
 pub mod vm;
 
 pub const VERSION: &str = "1.0.0";
+pub mod game2d;
+pub mod media;
+pub mod os_integration;
