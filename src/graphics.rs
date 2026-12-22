@@ -208,3 +208,17 @@ fn blit(buffer: &mut [u32], asset: &SpriteAsset, cx: usize, cy: usize) {
     let left=cx.saturating_sub(asset.width/2); let top=cy.saturating_sub(asset.height/2);
     for sy in 0..asset.height { let dy=top+sy; if dy>=HEIGHT {continue;} for sx in 0..asset.width { let dx=left+sx; if dx>=WIDTH {continue;} let p=asset.pixels[sy*asset.width+sx]; if (p>>24)&255 != 0 { buffer[dy*WIDTH+dx]=p; } } }
 }
+
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn window_can_open_and_present() {
+        let mut runtime = Runtime::new().expect("Linux window runtime should initialize");
+        runtime.clear();
+        runtime.draw(Command::Rectangle { width: 40, height: 40, x: 100, y: 100 });
+        runtime.present().expect("window should present a frame");
+    }
+}
