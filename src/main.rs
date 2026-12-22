@@ -7,6 +7,8 @@ mod ir;
 mod lexer;
 mod lower;
 mod parser;
+mod runtime;
+mod input;
 mod stdlib;
 mod vm;
 
