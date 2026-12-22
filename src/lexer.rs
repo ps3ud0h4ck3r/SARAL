@@ -246,9 +246,9 @@ fn lex_line(line: &str, tokens: &mut Vec<Token>) {
                             match chars[i] {
                                 '"' => value.push('"'),
                                 '\\' => value.push('\\'),
-                                'n' => value.push('\\n'),
-                                'r' => value.push('\\r'),
-                                't' => value.push('\\t'),
+                                'n' => value.push('\n'),
+                                'r' => value.push('\r'),
+                                't' => value.push('\t'),
                                 other => {
                                     value.push('\\');
                                     value.push(other);
