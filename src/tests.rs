@@ -1,4 +1,4 @@
-use crate::{bytecode, diagnostics, ir, lexer, lower, parser};
+use crate::{bytecode, debugger, diagnostics, ir, lexer, lower, parser, stdlib};
 
 #[test]
 fn lexes_core_keywords() {
