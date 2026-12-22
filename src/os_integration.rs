@@ -89,4 +89,26 @@ mod tests {
     fn timestamp_is_nonzero() {
         assert!(project_timestamp() > 0);
     }
+
+    #[test]
+    fn local_http_get_works() {
+        use std::io::{Read, Write};
+        use std::net::TcpListener;
+        use std::thread;
+
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let address = listener.local_addr().unwrap();
+        let server = thread::spawn(move || {
+            let (mut stream, _) = listener.accept().unwrap();
+            let mut request = [0u8; 1024];
+            let _ = stream.read(&mut request);
+            stream.write_all(
+                b"HTTP/1.1 200 OK\r\nContent-Length: 5\r\nConnection: close\r\n\r\nSARAL"
+            ).unwrap();
+        });
+
+        let body = http_get(&format!("http://{}", address)).unwrap();
+        server.join().unwrap();
+        assert_eq!(body, "SARAL");
+    }
 }
