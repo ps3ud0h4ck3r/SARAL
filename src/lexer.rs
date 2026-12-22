@@ -234,14 +234,35 @@ fn lex_line(line: &str, tokens: &mut Vec<Token>) {
             }
             '"' => {
                 i += 1;
-                let start = i;
-                while i < chars.len() && chars[i] != '"' {
-                    i += 1;
+                let mut value = String::new();
+                while i < chars.len() {
+                    match chars[i] {
+                        '"' => {
+                            i += 1;
+                            break;
+                        }
+                        '\\' if i + 1 < chars.len() => {
+                            i += 1;
+                            match chars[i] {
+                                '"' => value.push('"'),
+                                '\\' => value.push('\\'),
+                                'n' => value.push('\\n'),
+                                'r' => value.push('\\r'),
+                                't' => value.push('\\t'),
+                                other => {
+                                    value.push('\\');
+                                    value.push(other);
+                                }
+                            }
+                            i += 1;
+                        }
+                        ch => {
+                            value.push(ch);
+                            i += 1;
+                        }
+                    }
                 }
-                tokens.push(Token::String(chars[start..i].iter().collect()));
-                if i < chars.len() {
-                    i += 1;
-                }
+                tokens.push(Token::String(value));
             }
             c if c.is_ascii_digit() => {
                 let start = i;
