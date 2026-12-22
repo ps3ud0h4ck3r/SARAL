@@ -1,14 +1,18 @@
 [package]
 name = "saral"
-version = "0.1.0"
+version = "1.0.0"
 edition = "2021"
-description = "SARAL, a simple programming language for learning, creativity, games, bots, and mathematics."
+description = "SARAL educational programming language compiler, semantic runtime, Studio and platform"
 license = "MIT"
 repository = "https://github.com/ps3ud0h4ck3r/SARAL"
 
 [[bin]]
 name = "saral"
 path = "src/main.rs"
+
+[lib]
+name = "saral"
+path = "src/lib.rs"
 
 [dependencies]
 minifb = "0.27"
