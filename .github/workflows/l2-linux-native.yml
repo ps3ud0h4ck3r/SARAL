@@ -1,0 +1,35 @@
+name: SARAL Linux L2 Native Build
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  build-linux:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          toolchain: stable
+      - name: Cache Cargo
+        uses: Swatinem/rust-cache@v2
+      - name: Format check
+        run: cargo fmt --all -- --check
+      - name: Compile
+        run: cargo build --release
+      - name: Unit tests
+        run: cargo test --all-targets
+      - name: Compiler smoke test
+        shell: bash
+        run: |
+          set -euo pipefail
+          cat > /tmp/hello.srl <<'EOF'
+SHOW "Hello, SARAL!"
+EOF
+          ./target/release/saral run /tmp/hello.srl
+          ./target/release/saral ir /tmp/hello.srl
+          ./target/release/saral bytecode /tmp/hello.srl
+      - name: Verify binary
+        run: file target/release/saral
