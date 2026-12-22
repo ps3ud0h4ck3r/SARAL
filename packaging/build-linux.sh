@@ -24,5 +24,5 @@ Architecture: $(dpkg --print-architecture)
 Maintainer: SARAL Project
 Description: SARAL educational programming language and Studio
 EOF
-dpkg-deb --build "$STAGE" "$OUT/saral-$VERSION-$(dpkg --print-architecture).deb"
+dpkg-deb --root-owner-group --build "$STAGE" "$OUT/saral-$VERSION-$(dpkg --print-architecture).deb"
 echo "Packages created in $OUT"
