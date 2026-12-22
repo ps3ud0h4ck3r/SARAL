@@ -24,9 +24,9 @@ jobs:
           ./target/release/saral run /tmp/saral-studio-smoke/main.srl
           ./target/release/saral check /tmp/saral-studio-smoke/main.srl
       - name: Build Linux packages
-        run: packaging/build-linux.sh
+        run: bash packaging/build-linux.sh
       - name: Verify Linux packages
-        run: packaging/test-package.sh
+        run: bash packaging/test-package.sh
       - name: Upload packages
         uses: actions/upload-artifact@v4
         with:
