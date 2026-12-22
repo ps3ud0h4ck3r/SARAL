@@ -1,0 +1,61 @@
+name: SARAL L3 CLI Verification
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  cli-linux:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          toolchain: stable
+      - name: Compile
+        run: cargo build --release
+      - name: Unit tests
+        run: cargo test --all-targets
+      - name: CLI smoke tests
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          BIN="./target/release/saral"
+
+          test "$("$BIN" --version)" = "SARAL 1.0.0"
+          "$BIN" --help >/tmp/saral-help.txt 2>&1
+          grep -q "saral run <file.srl>" /tmp/saral-help.txt
+          grep -q "saral check <file.srl>" /tmp/saral-help.txt
+          grep -q "saral build <file.srl>" /tmp/saral-help.txt
+
+          "$BIN" check examples/hello.srl
+          "$BIN" build examples/hello.srl
+          "$BIN" run examples/hello.srl > /tmp/saral-run.txt
+          grep -q "Hello, SARAL!" /tmp/saral-run.txt
+          grep -q "Welcome, Student" /tmp/saral-run.txt
+
+          "$BIN" ir examples/hello.srl > /tmp/saral-ir.txt
+          grep -q 'PRINT "Hello, SARAL!"' /tmp/saral-ir.txt
+
+          "$BIN" bytecode examples/hello.srl > /tmp/saral-bytecode.txt
+          grep -q 'PRINT "Hello, SARAL!"' /tmp/saral-bytecode.txt
+
+          "$BIN" debug examples/hello.srl > /tmp/saral-debug.txt 2>&1
+          grep -q "Hello, SARAL!" /tmp/saral-debug.txt
+
+          if "$BIN" run README.md >/tmp/saral-invalid.txt 2>&1; then
+            echo "Expected non-.srl input to fail"
+            exit 1
+          fi
+          grep -q "must use the .srl extension" /tmp/saral-invalid.txt
+
+          if "$BIN" run examples/missing.srl >/tmp/saral-missing.txt 2>&1; then
+            echo "Expected missing file to fail"
+            exit 1
+          fi
+          grep -q "Could not read examples/missing.srl" /tmp/saral-missing.txt
+
+      - name: Verify native binary
+        run: file target/release/saral
