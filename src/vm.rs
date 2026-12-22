@@ -75,6 +75,7 @@ struct Vm {
 impl Vm {
     fn execute(&mut self, program: &Program, options: crate::debugger::DebugOptions) -> Result<(), String> {
         let mut pc = 0usize;
+        let mut runtime = crate::runtime::Runtime::new(crate::runtime::RuntimeConfig::default());
         let mut graphics: Option<crate::graphics::Runtime> = None;
         let mut event_stack: Vec<usize> = Vec::new();
         let handlers = collect_event_handlers(program);
@@ -182,7 +183,9 @@ impl Vm {
                     pc = target;
                     continue;
                 }
-                std::thread::sleep(Duration::from_millis(16));
+                let frame_started = Instant::now();
+                runtime.tick();
+                runtime.sleep_to_next_frame(frame_started);
                 continue;
             }
 
