@@ -1,5 +1,5 @@
 {
-  "name": "saral-web",
+  "name": "saral",
   "main": "worker.js",
   "compatibility_date": "2026-12-23",
   "assets": {
