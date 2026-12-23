@@ -48,6 +48,8 @@ jobs:
           grep -q "check_source" web/pkg/saral.js
 
       - name: Configure Pages
+        id: pages
+        continue-on-error: true
         uses: actions/configure-pages@v5
         with:
           enablement: true
@@ -58,5 +60,6 @@ jobs:
           path: web
 
       - id: deployment
+        if: steps.pages.outcome == 'success'
         name: Deploy to GitHub Pages
         uses: actions/deploy-pages@v4
