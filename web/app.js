@@ -346,6 +346,286 @@ window.addEventListener("blur", () => {
 boot();
 
 
+
+const defaultProject = {
+  name: "Star Catcher",
+  things: [
+    { id: "player", label: "Cat", icon: "🐱", role: "Player", type: "PLAYER", x: 120, y: 220 },
+    { id: "star", label: "Star", icon: "⭐", role: "Collectible", type: "OBJECT", x: 420, y: 180 },
+    { id: "coin", label: "Coin", icon: "🪙", role: "Points", type: "OBJECT", x: 560, y: 260 },
+    { id: "ground", label: "Ground", icon: "🌳", role: "Platform", type: "OBJECT", x: 120, y: 360 }
+  ],
+  scoreStart: 0,
+  touchScore: 1,
+  moveStar: true,
+  playSound: false,
+  extraRules: []
+};
+
+let projectState = JSON.parse(localStorage.getItem("saral-project-state") || "null") || structuredClone(defaultProject);
+
+function saveProjectState() {
+  localStorage.setItem("saral-project-state", JSON.stringify(projectState));
+}
+
+function quote(value) {
+  return '"' + String(value).replace(/\\/g, "\\\\").replace(/"/g, '\\"') + '"';
+}
+
+function buildProjectSource() {
+  const player = projectState.things.find(t => t.type === "PLAYER") || projectState.things[0];
+  const objects = projectState.things.filter(t => t.type === "OBJECT");
+  const star = projectState.things.find(t => t.id === "star") || objects[0];
+
+  const lines = [
+    'GAME ' + quote(projectState.name),
+    'BACKGROUND "assets/background.png"'
+  ];
+
+  if (player) {
+    lines.push('PLAYER ' + player.id);
+    lines.push('POSITION ' + player.id + ' AT ' + player.x + ' ' + player.y);
+  }
+
+  for (const obj of objects) {
+    lines.push('OBJECT ' + obj.id);
+    lines.push('POSITION ' + obj.id + ' AT ' + obj.x + ' ' + obj.y);
+  }
+
+  lines.push('SCORE ' + projectState.scoreStart);
+  lines.push('WHEN START:');
+  if (player) lines.push('    POSITION ' + player.id + ' AT ' + player.x + ' ' + player.y);
+  lines.push('    SCORE ' + projectState.scoreStart);
+
+  if (player && star) {
+    lines.push('WHEN ' + player.id + ' TOUCHES ' + star.id + ':');
+    lines.push('    SCORE ' + projectState.touchScore);
+    if (projectState.moveStar) lines.push('    POSITION ' + star.id + ' AT 500 120');
+    if (projectState.playSound) lines.push('    SOUND "assets/collect.wav"');
+  }
+
+  return lines.join("\n") + "\n";
+}
+
+function syncProjectToCode({run = false} = {}) {
+  const source = buildProjectSource();
+  code.value = source;
+  lastSource = source;
+  localStorage.setItem("saral-web-code", source);
+  lineNumbers();
+  saveProjectState();
+  if (run) {
+    execute(source);
+    setStatus("Project updated and ran");
+  } else {
+    setStatus("Project updated");
+  }
+}
+
+function renderThings() {
+  const card = document.getElementById("thingsCard");
+  const character = card.querySelector(".character-card");
+  card.querySelectorAll(".thing").forEach(n => n.remove());
+
+  for (const thing of projectState.things) {
+    const n = document.createElement("div");
+    n.className = "thing";
+    n.dataset.thing = thing.id;
+    n.innerHTML = '<span class="thing-icon">' + thing.icon + '</span><div><b>' + thing.label + '</b><small>' + thing.role + '</small></div><button class="thing-more" aria-label="' + thing.label + ' options">•••</button>';
+
+    n.addEventListener("click", event => {
+      if (event.target.closest(".thing-more")) {
+        openThingEditor(thing.id);
+        return;
+      }
+      card.querySelectorAll(".thing").forEach(x => x.classList.remove("selected"));
+      n.classList.add("selected");
+      document.getElementById("guideHeading").textContent = thing.label + " selected";
+      document.getElementById("guideText").textContent = "This object is part of your SARAL project. Use its options to change its position.";
+      setStatus(thing.label + " selected");
+    });
+    card.insertBefore(n, character);
+  }
+}
+
+function renderRules() {
+  const list = document.getElementById("rulesList");
+  const player = projectState.things.find(t => t.type === "PLAYER");
+  const star = projectState.things.find(t => t.id === "star") || projectState.things.find(t => t.type === "OBJECT");
+
+  list.innerHTML = "";
+
+  const start = document.createElement("div");
+  start.className = "rule";
+  start.innerHTML =
+    '<div class="rule-head green">When <span>🚩 Game Starts</span></div>' +
+    '<button class="action action-player" data-action="place-player">🐱 Put ' + (player ? player.label : "Player") + ' at start</button>' +
+    '<button class="action" data-action="score-zero">⭐ Set Score to ' + projectState.scoreStart + '</button>';
+  list.appendChild(start);
+
+  const touch = document.createElement("div");
+  touch.className = "rule";
+  touch.innerHTML =
+    '<div class="rule-head orange">When <span>' + (player ? player.icon : "🐱") + ' ' + (player ? player.label : "Player") + ' touches ' + (star ? star.icon : "⭐") + ' ' + (star ? star.label : "Star") + '</span></div>' +
+    '<button class="action purple" data-action="score-plus">🏆 Add ' + projectState.touchScore + ' to Score</button>' +
+    '<button class="action blue" data-action="move-star">' + (projectState.moveStar ? "✦ Move Star to a new place" : "✦ Move Star is OFF") + '</button>' +
+    '<button class="action pink" data-action="sound">🔊 Play sound ' + (projectState.playSound ? "ON" : "OFF") + '</button>';
+  list.appendChild(touch);
+
+  list.querySelectorAll("[data-action]").forEach(button => {
+    button.addEventListener("click", () => {
+      const action = button.dataset.action;
+      if (action === "score-zero") projectState.scoreStart = projectState.scoreStart === 0 ? 5 : 0;
+      if (action === "score-plus") projectState.touchScore = projectState.touchScore >= 10 ? 1 : projectState.touchScore + 1;
+      if (action === "move-star") projectState.moveStar = !projectState.moveStar;
+      if (action === "sound") projectState.playSound = !projectState.playSound;
+      if (action === "place-player" && player) { player.x = 120; player.y = 220; }
+      renderThings();
+      renderRules();
+      syncProjectToCode({run: true});
+    });
+  });
+}
+
+function openThingEditor(id) {
+  const thing = projectState.things.find(t => t.id === id);
+  if (!thing) return;
+  openModal("Edit " + thing.label,
+    '<div class="form-grid">' +
+    '<label>Name<input id="thingNameInput" value="' + thing.label.replace(/"/g, "&quot;") + '"></label>' +
+    '<label>X<input id="thingXInput" type="number" value="' + thing.x + '"></label>' +
+    '<label>Y<input id="thingYInput" type="number" value="' + thing.y + '"></label>' +
+    '</div>' +
+    '<div class="modal-actions"><button class="btn light" id="deleteThingBtn">Delete</button><button class="btn play" id="saveThingBtn">Save</button></div>');
+  document.getElementById("saveThingBtn").onclick = () => {
+    thing.label = document.getElementById("thingNameInput").value.trim() || thing.label;
+    thing.x = Number(document.getElementById("thingXInput").value) || 0;
+    thing.y = Number(document.getElementById("thingYInput").value) || 0;
+    closeModal();
+    renderThings();
+    renderRules();
+    syncProjectToCode({run: true});
+  };
+  document.getElementById("deleteThingBtn").onclick = () => {
+    if (projectState.things.length <= 1) return;
+    projectState.things = projectState.things.filter(t => t.id !== id);
+    closeModal();
+    renderThings();
+    renderRules();
+    syncProjectToCode({run: true});
+  };
+}
+
+function addThing() {
+  const id = "thing" + Date.now().toString(36).slice(-5);
+  projectState.things.push({id, label: "New Thing", icon: "✨", role: "Game Object", type: "OBJECT", x: 300, y: 180});
+  renderThings();
+  syncProjectToCode({run: true});
+  openThingEditor(id);
+}
+
+function addRule() {
+  projectState.extraRules.push({name: "Custom Event " + (projectState.extraRules.length + 1), message: "Show a message"});
+  renderRules();
+  syncProjectToCode({run: true});
+  openModal("New Rule",
+    '<label>Event name<input id="ruleNameInput" value="' + projectState.extraRules.at(-1).name + '"></label>' +
+    '<label>Message<textarea id="ruleMessageInput">Show a message</textarea></label>' +
+    '<div class="modal-actions"><button class="btn play" id="saveRuleBtn">Save Rule</button></div>');
+  document.getElementById("saveRuleBtn").onclick = () => {
+    const rule = projectState.extraRules.at(-1);
+    rule.name = document.getElementById("ruleNameInput").value.trim() || rule.name;
+    rule.message = document.getElementById("ruleMessageInput").value.trim() || rule.message;
+    closeModal();
+    syncProjectToCode({run: true});
+  };
+}
+
+function openModal(title, html) {
+  document.getElementById("modalTitle").textContent = title;
+  document.getElementById("modalBody").innerHTML = html;
+  document.getElementById("modalBackdrop").hidden = false;
+}
+
+function closeModal() {
+  document.getElementById("modalBackdrop").hidden = true;
+}
+
+function openWorkspacePanel(title) {
+  const content = {
+    "Code": '<p>Edit the real <b>main.srl</b> source below. Changes are executed by the SARAL WebAssembly runtime.</p><button class="btn play" id="focusCodeBtn">Focus Code</button>',
+    "Build": '<p>Compile the current program into SARAL bytecode.</p><button class="btn play" id="panelBuildBtn">Build Project</button>',
+    "Run": '<p>Run the current SARAL program in the live preview.</p><button class="btn play" id="panelRunBtn">Run Project</button>',
+    "Debug": '<p>Run the browser diagnostics for the current program.</p><button class="btn play" id="panelDebugBtn">Run Diagnostics</button>',
+    "Test": '<p>Validate syntax and bytecode generation.</p><button class="btn play" id="panelTestBtn">Check Program</button>',
+    "Assets": '<p>SARAL supports SPRITE, BACKGROUND, SOUND and MUSIC statements.</p><button class="btn play" id="assetBtn">Toggle Collect Sound</button>',
+    "Logic": '<p>Insert an IF statement into the current source.</p><button class="btn play" id="logicBtn">Insert IF Example</button>',
+    "Math": '<p>Insert a real SARAL math function.</p><button class="btn play" id="mathBtn">Insert Math Example</button>',
+    "Variables": '<p>Insert a SET variable and execute it.</p><button class="btn play" id="varsBtn">Insert Variable Example</button>',
+    "Data": '<p>Insert a list and use LENGTH.</p><button class="btn play" id="dataBtn">Insert List Example</button>',
+    "AI Lab": '<p>The SARAL core contains an AI semantic engine. This panel is the learner-facing entry point.</p><button class="btn play" id="aiBtn">Open AI Panel</button>',
+    "API": '<p>API modeling belongs to the SARAL web engine. This panel exposes the concept for the current project.</p>',
+    "Database": '<p>Database is represented in the professional surface, but browser persistence is not connected yet.</p>',
+    "Deploy": '<p>Deployment controls are part of the professional surface and will be connected to build artifacts later.</p>',
+    "Projects": '<p>The current project is stored locally in this browser.</p><button class="btn play" id="newProjectBtn">New Project</button>',
+    "My Projects": '<p>The current project is stored locally in this browser.</p><button class="btn play" id="newProjectBtn">New Project</button>',
+    "Challenges": '<p>Challenge: increase the touch score and add a collectible.</p><button class="btn play" id="challengePanelBtn">Apply Challenge Hint</button>',
+    "Search": '<p>Search inside the current source.</p><input id="searchInput" placeholder="Search code"><button class="btn play" id="searchNow">Search</button>',
+    "Web": '<p>The SARAL web engine already models routes, UI nodes, APIs and data stores.</p>',
+    "Design": '<p>Design is a semantic UI authoring surface.</p>'
+  };
+  openModal(title, content[title] || ('<p>' + title + ' is available in the SARAL Studio navigation.</p>'));
+  setTimeout(() => {
+    document.getElementById("focusCodeBtn")?.addEventListener("click", () => { closeModal(); code.focus(); });
+    document.getElementById("panelBuildBtn")?.addEventListener("click", () => { closeModal(); compile(); });
+    document.getElementById("panelRunBtn")?.addEventListener("click", () => { closeModal(); run(); });
+    document.getElementById("panelDebugBtn")?.addEventListener("click", () => { closeModal(); check(); });
+    document.getElementById("panelTestBtn")?.addEventListener("click", () => { closeModal(); check(); });
+    document.getElementById("assetBtn")?.addEventListener("click", () => { projectState.playSound = !projectState.playSound; closeModal(); renderRules(); syncProjectToCode({run:true}); });
+    document.getElementById("logicBtn")?.addEventListener("click", () => { code.value += '\nIF SCORE > 0:\n    SHOW "Logic works in SARAL."\n'; lineNumbers(); localStorage.setItem("saral-web-code", code.value); closeModal(); setStatus("IF example inserted"); });
+    document.getElementById("mathBtn")?.addEventListener("click", () => { code.value += '\nvalue = SQRT(81)\nSHOW value\n'; lineNumbers(); localStorage.setItem("saral-web-code", code.value); closeModal(); setStatus("Math example inserted"); });
+    document.getElementById("varsBtn")?.addEventListener("click", () => { code.value += '\nSET points = 10\nSHOW points\n'; lineNumbers(); localStorage.setItem("saral-web-code", code.value); closeModal(); setStatus("Variable example inserted"); });
+    document.getElementById("dataBtn")?.addEventListener("click", () => { code.value += '\nSET prizes = [10, 20, 30]\nSHOW LENGTH(prizes)\n'; lineNumbers(); localStorage.setItem("saral-web-code", code.value); closeModal(); setStatus("List example inserted"); });
+    document.getElementById("aiBtn")?.addEventListener("click", () => openModal("AI Lab", '<p>SARAL semantic AI engine is available in the core. The learner-facing proposal UI comes next.</p>'));
+    document.getElementById("newProjectBtn")?.addEventListener("click", () => { closeModal(); projectState = structuredClone(defaultProject); projectState.name = "New SARAL Project"; syncProjectToCode({run:true}); renderThings(); renderRules(); });
+    document.getElementById("challengePanelBtn")?.addEventListener("click", () => { closeModal(); projectState.touchScore += 1; syncProjectToCode({run:true}); renderRules(); });
+    document.getElementById("searchNow")?.addEventListener("click", () => { const q = document.getElementById("searchInput").value; closeModal(); const pos = code.value.toLowerCase().indexOf(q.toLowerCase()); code.focus(); code.setSelectionRange(Math.max(0,pos), Math.max(0,pos)+q.length); setStatus(pos>=0 ? 'Found "' + q + '"' : '"' + q + '" not found'); });
+  }, 0);
+}
+
+function wireStudioControls() {
+  document.getElementById("addThingBtn")?.addEventListener("click", addThing);
+  document.getElementById("addRuleBtn")?.addEventListener("click", addRule);
+  document.getElementById("ruleHelpBtn")?.addEventListener("click", () => openModal("Game Rules", '<p>These rules regenerate actual SARAL source. The code and block surfaces share the same project state.</p>'));
+  document.getElementById("renameBtn")?.addEventListener("click", () => {
+    openModal("Rename Project",
+      '<label>Project name<input id="projectNameInput" value="' + projectState.name.replace(/"/g, "&quot;") + '"></label>' +
+      '<div class="modal-actions"><button class="btn play" id="saveProjectName">Save</button></div>');
+    document.getElementById("saveProjectName").onclick = () => {
+      projectState.name = document.getElementById("projectNameInput").value.trim() || projectState.name;
+      closeModal();
+      document.getElementById("projectTitle").childNodes[0].textContent = projectState.name + " ";
+      document.getElementById("projectName").textContent = projectState.name.toUpperCase();
+      syncProjectToCode({run:true});
+    };
+  });
+  document.getElementById("projectMenuBtn")?.addEventListener("click", () => openWorkspacePanel("Projects"));
+  document.getElementById("searchBtn")?.addEventListener("click", () => openWorkspacePanel("Search"));
+  document.getElementById("shareBtn")?.addEventListener("click", () => openModal("Share Project", '<p>Copy the current SARAL source.</p><textarea class="share-box" readonly>' + code.value.replace(/</g, "&lt;") + '</textarea><button class="btn play" id="copyShareBtn">Copy Source</button>'));
+  document.getElementById("modalBody")?.addEventListener("click", async e => { if (e.target.id === "copyShareBtn") { await navigator.clipboard?.writeText(code.value); setStatus("Source copied"); } });
+  document.getElementById("profileBtn")?.addEventListener("click", () => openModal("Profile", '<p><b>Aarav</b><br>Current level: Class ' + (localStorage.getItem("saral-class") || 7) + '</p>'));
+  document.getElementById("avatarBtn")?.addEventListener("click", () => openWorkspacePanel("Projects"));
+  document.getElementById("fullscreenBtn")?.addEventListener("click", () => canvas.requestFullscreen?.());
+  document.getElementById("modalClose")?.addEventListener("click", closeModal);
+  document.getElementById("modalBackdrop")?.addEventListener("click", e => { if (e.target.id === "modalBackdrop") closeModal(); });
+}
+
+function applyProjectStateToTitle() {
+  document.getElementById("projectTitle").childNodes[0].textContent = projectState.name + " ";
+  document.getElementById("projectName").textContent = projectState.name.toUpperCase();
+  renderThings();
+  renderRules();
+}
 const levelMeta={
 5:{name:"Explorer",tabs:["Create","Learn","My Projects","Challenges"],rail:["🏠|My Game","🧊|Things","🖼️|Scenes","🎵|Sounds","🎨|Looks","💡|Guide"],title:"Let's Make a Game! 🎮",sub:"Make your first game by choosing things and telling them what to do.",guide:"Great! 👏",guideText:"You just created a rule. Rules tell your game what to do."},
 6:{name:"Creator",tabs:["Create","Code","Learn","Projects","Challenges"],rail:["🎮|Create","🧊|Things","🖼️|Scenes","🎵|Sounds","🎨|Looks","📊|Data","💡|Guide"],title:"Let's Create Something! ✨",sub:"Build games, stories and animations with SARAL.",guide:"You're creating! 🚀",guideText:"Events connect what happens to the actions your project should take."},
