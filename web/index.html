@@ -10,7 +10,7 @@
 <header>
   <div class="brand"><span class="logo">S</span><div><strong>SARAL</strong><small>Web Studio</small></div></div>
   <div class="actions">
-    <button id="newBtn">New</button><button id="checkBtn">Check</button><button id="compileBtn">Compile</button><button class="primary" id="runBtn">▶ Run</button>
+    <button id="newBtn">New</button><button id="checkBtn">Check</button><button id="compileBtn">Compile</button><button id="playBtn">▶ Play</button><button class="primary" id="runBtn">Run</button>
   </div>
 </header>
 <main>
@@ -34,7 +34,7 @@
         <textarea id="code" spellcheck="false" aria-label="SARAL code"></textarea>
       </div>
     </div>
-    <div class="output-wrap">
+    <div class="game-wrap"><div class="panel-head"><span>GAME PREVIEW</span><span id="gameStatus">Idle</span></div><canvas id="gameCanvas" width="800" height="450"></canvas></div><div class="output-wrap">
       <div class="panel-head"><span>OUTPUT</span><button id="clearBtn">Clear</button></div>
       <pre id="output">Welcome to SARAL Web Studio.</pre>
     </div>
