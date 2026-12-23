@@ -66,6 +66,6 @@ jobs:
           path: web
 
       - id: deployment
-        if: steps.pages.outcome == 'success'
+        if: steps.pages.conclusion == 'success'
         name: Deploy to GitHub Pages
         uses: actions/deploy-pages@v4
