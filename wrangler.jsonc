@@ -1,0 +1,10 @@
+{
+  "name": "saral-web",
+  "main": "worker.js",
+  "compatibility_date": "2026-12-23",
+  "assets": {
+    "directory": "./web",
+    "binding": "ASSETS",
+    "not_found_handling": "single-page-application"
+  }
+}
