@@ -15,3 +15,82 @@ button{font:inherit;color:inherit;cursor:pointer}.topbar{height:76px;display:fle
 .scene-hint{margin:0;color:#aaa7c7;font-size:12px}
 #lookThingSelect{display:block;width:100%;margin-top:6px;background:#0c0f29;color:#fff;border:1px solid #474b78;border-radius:10px;padding:10px;font:inherit}
 @media(max-width:720px){.scene-editor canvas{height:280px}.scene-toolbar{flex-wrap:wrap}.form-grid{grid-template-columns:1fr}}
+
+
+/* SARAL visual language: glassmorphism + soft neumorphism */
+:root{
+  --glass-bg:rgba(255,255,255,.075);
+  --glass-bg-strong:rgba(255,255,255,.12);
+  --glass-border:rgba(255,255,255,.16);
+  --glass-shadow:0 18px 55px rgba(0,0,0,.28),inset 0 1px 0 rgba(255,255,255,.08);
+  --neu-light:rgba(255,255,255,.08);
+  --neu-dark:rgba(0,0,0,.42);
+}
+body{
+  background:
+    radial-gradient(circle at 15% 10%,rgba(118,83,255,.22),transparent 30%),
+    radial-gradient(circle at 85% 20%,rgba(53,217,255,.12),transparent 28%),
+    linear-gradient(145deg,#080a1b,#111535 48%,#080a1b);
+}
+.topbar,.rail,.level-strip{
+  background:rgba(10,13,38,.58);
+  border-color:var(--glass-border);
+  backdrop-filter:blur(24px) saturate(140%);
+  -webkit-backdrop-filter:blur(24px) saturate(140%);
+  box-shadow:var(--glass-shadow);
+}
+.card,.modal,.scene-editor,.share-box{
+  background:linear-gradient(145deg,rgba(255,255,255,.11),rgba(255,255,255,.045));
+  border:1px solid var(--glass-border);
+  box-shadow:var(--glass-shadow),0 12px 40px rgba(0,0,0,.2);
+  backdrop-filter:blur(22px) saturate(135%);
+  -webkit-backdrop-filter:blur(22px) saturate(135%);
+}
+.card-title,.preview-top{background:rgba(255,255,255,.025)}
+.thing,.rule,.workspace-item{
+  background:rgba(255,255,255,.025);
+  border-color:rgba(255,255,255,.08);
+}
+.thing:hover,.rule:hover,.workspace-item:hover{
+  background:rgba(255,255,255,.07);
+  transform:translateY(-1px);
+}
+.btn,.add,.another,.topnav button,.level-pill,.level-strip button,.rail button,.icon-btn,.chev{
+  box-shadow:
+    5px 5px 12px var(--neu-dark),
+    -4px -4px 10px var(--neu-light),
+    inset 0 1px 0 rgba(255,255,255,.08);
+  transition:transform .16s ease,box-shadow .16s ease,background .16s ease;
+}
+.btn:hover,.add:hover,.another:hover,.topnav button:hover,.level-pill:hover,.level-strip button:hover,.rail button:hover{
+  transform:translateY(-2px);
+  box-shadow:8px 8px 18px rgba(0,0,0,.45),-5px -5px 12px rgba(255,255,255,.1),inset 0 1px 0 rgba(255,255,255,.1);
+}
+.btn:active,.add:active,.another:active{
+  transform:translateY(1px);
+  box-shadow:inset 4px 4px 10px rgba(0,0,0,.35),inset -3px -3px 8px rgba(255,255,255,.06);
+}
+.topnav button.active,.rail button.active{
+  box-shadow:0 10px 28px rgba(106,69,220,.35),inset 0 1px 0 rgba(255,255,255,.18);
+}
+.preview-card,.things-card,.rules-card,.guide-card{
+  position:relative;
+}
+.preview-card:after,.things-card:after,.rules-card:after,.guide-card:after{
+  content:"";
+  position:absolute;
+  inset:0;
+  pointer-events:none;
+  border-radius:inherit;
+  background:linear-gradient(120deg,rgba(255,255,255,.09),transparent 30%,transparent 70%,rgba(118,83,255,.05));
+}
+.game-stage{
+  box-shadow:inset 8px 8px 24px rgba(0,0,0,.25),inset -8px -8px 24px rgba(255,255,255,.08),0 12px 30px rgba(0,0,0,.25);
+}
+.modal-backdrop{background:rgba(3,5,18,.62);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
+.modal input,.modal textarea,.share-box,#searchInput,#lookThingSelect{
+  background:rgba(4,7,25,.55);
+  border:1px solid rgba(255,255,255,.15);
+  box-shadow:inset 4px 4px 10px rgba(0,0,0,.28),inset -3px -3px 8px rgba(255,255,255,.035);
+  backdrop-filter:blur(12px);
+}
