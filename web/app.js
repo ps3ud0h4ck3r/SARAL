@@ -499,26 +499,25 @@ function openThingEditor(id) {
   openModal("Edit " + thing.label,
     '<div class="form-grid">' +
     '<label>Name<input id="thingNameInput" value="' + thing.label.replace(/"/g, "&quot;") + '"></label>' +
+    '<label>Role<input id="thingRoleInput" value="' + String(thing.role||"Game Object").replace(/"/g, "&quot;") + '"></label>' +
     '<label>X<input id="thingXInput" type="number" value="' + thing.x + '"></label>' +
     '<label>Y<input id="thingYInput" type="number" value="' + thing.y + '"></label>' +
+    '<label>Icon<input id="thingIconInput" value="' + String(thing.icon||"✨").replace(/"/g, "&quot;") + '"></label>' +
     '</div>' +
-    '<div class="modal-actions"><button class="btn light" id="deleteThingBtn">Delete</button><button class="btn play" id="saveThingBtn">Save</button></div>');
+    '<div class="modal-actions"><button class="btn light" id="duplicateThingBtn">Duplicate</button><button class="btn light" id="deleteThingBtn">Delete</button><button class="btn play" id="saveThingBtn">Save</button></div>');
   document.getElementById("saveThingBtn").onclick = () => {
     thing.label = document.getElementById("thingNameInput").value.trim() || thing.label;
+    thing.role = document.getElementById("thingRoleInput").value.trim() || thing.role;
+    thing.icon = document.getElementById("thingIconInput").value.trim() || thing.icon;
     thing.x = Number(document.getElementById("thingXInput").value) || 0;
     thing.y = Number(document.getElementById("thingYInput").value) || 0;
-    closeModal();
-    renderThings();
-    renderRules();
-    syncProjectToCode({run: true});
+    closeModal(); renderThings(); renderRules(); syncProjectToCode({run:true});
   };
+  document.getElementById("duplicateThingBtn").onclick = () => { closeModal(); duplicateThing(id); };
   document.getElementById("deleteThingBtn").onclick = () => {
     if (projectState.things.length <= 1) return;
     projectState.things = projectState.things.filter(t => t.id !== id);
-    closeModal();
-    renderThings();
-    renderRules();
-    syncProjectToCode({run: true});
+    closeModal(); renderThings(); renderRules(); syncProjectToCode({run:true});
   };
 }
 
