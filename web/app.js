@@ -639,6 +639,167 @@ function localArtifact(name, data) {
   return key;
 }
 
+
+const blockLibrary = {
+  event: [
+    {type:"start", label:"When Game Starts", icon:"🚩", color:"green"},
+    {type:"touch", label:"When Player Touches Object", icon:"🤝", color:"orange"}
+  ],
+  action: [
+    {type:"score", label:"Change Score", icon:"🏆", color:"purple"},
+    {type:"move", label:"Move Object", icon:"✦", color:"blue"},
+    {type:"show", label:"Show Message", icon:"💬", color:"pink"}
+  ],
+  logic: [
+    {type:"if", label:"If Condition", icon:"🔀", color:"cyan"}
+  ]
+};
+
+let blockState = [];
+
+function escapeHtml(value) {
+  return String(value ?? "").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
+}
+
+function sourceToBlocks(source) {
+  const blocks = [];
+  const lines = source.split(/\r?\n/).map(x => x.trim()).filter(Boolean);
+  for (const line of lines) {
+    let m;
+    if (/^WHEN START:?$/i.test(line)) blocks.push({type:"start"});
+    else if ((m=line.match(/^WHEN\s+(.+?)\s+TOUCHES\s+(.+?):?$/i))) blocks.push({type:"touch",player:m[1],object:m[2]});
+    else if ((m=line.match(/^SCORE\s+SCORE\s*\+\s*(-?\d+(?:\.\d+)?)$/i))) blocks.push({type:"score",amount:m[1]});
+    else if ((m=line.match(/^POSITION\s+(\w+)\s+AT\s+(-?\d+)\s+(-?\d+)$/i))) blocks.push({type:"move",object:m[1],x:m[2],y:m[3]});
+    else if ((m=line.match(/^SHOW\s+"([\s\S]*)"$/i))) blocks.push({type:"show",message:m[1]});
+    else if ((m=line.match(/^IF\s+(.+?):$/i))) blocks.push({type:"if",condition:m[1]});
+  }
+  if (!blocks.length) blocks.push({type:"start"});
+  return blocks;
+}
+
+function blocksToSource(blocks) {
+  const player = projectState.things.find(t => t.type === "PLAYER") || projectState.things[0];
+  const star = projectState.things.find(t => t.id === "star") || projectState.things.find(t => t.type === "OBJECT");
+  const lines = [
+    "GAME " + quote(projectState.name) + ":",
+    '    BACKGROUND "assets/background.png"'
+  ];
+  if (player) {
+    lines.push("    PLAYER " + player.id);
+    lines.push("    POSITION " + player.id + " AT " + (player.x||0) + " " + (player.y||0));
+  }
+  for (const obj of projectState.things.filter(t => t.type === "OBJECT")) {
+    lines.push("    OBJECT " + obj.id);
+    lines.push("    POSITION " + obj.id + " AT " + (obj.x||0) + " " + (obj.y||0));
+  }
+  lines.push("    SCORE " + (projectState.scoreStart||0));
+  for (const b of blocks) {
+    if (b.type === "start") {
+      lines.push("    WHEN START:");
+      if (player) lines.push("        POSITION " + player.id + " AT " + (player.x||0) + " " + (player.y||0));
+      lines.push("        SCORE " + (projectState.scoreStart||0));
+    }
+    if (b.type === "touch") {
+      lines.push("    WHEN " + (b.player || player?.id || "player") + " TOUCHES " + (b.object || star?.id || "star") + ":");
+    }
+    if (b.type === "score") lines.push("        SCORE SCORE + " + (Number(b.amount)||0));
+    if (b.type === "move") lines.push("        POSITION " + (b.object || star?.id || "star") + " AT " + (Number(b.x)||0) + " " + (Number(b.y)||0));
+    if (b.type === "show") lines.push('        SHOW ' + quote(b.message || "Hello from SARAL"));
+    if (b.type === "if") lines.push("        IF " + (b.condition || "SCORE > 0") + ":");
+  }
+  return lines.join("\n") + "\n";
+}
+
+function blockLabel(block) {
+  if (block.type==="start") return "When Game Starts";
+  if (block.type==="touch") return "When " + (block.player||"player") + " touches " + (block.object||"star");
+  if (block.type==="score") return "Change Score by " + (block.amount||1);
+  if (block.type==="move") return "Move " + (block.object||"star") + " to " + (block.x||0) + ", " + (block.y||0);
+  if (block.type==="show") return "Show: " + (block.message||"Hello from SARAL");
+  if (block.type==="if") return "If " + (block.condition||"SCORE > 0");
+  return "SARAL Block";
+}
+
+function renderBlockWorkspace() {
+  const host = document.getElementById("blockWorkspace");
+  if (!host) return;
+  const things = projectState.things;
+  host.innerHTML = '<div class="block-toolbar"><div><b>Blocks</b><small>Drag blocks into the workspace. They become real SARAL code.</small></div><button class="btn light" id="syncBlocksBtn">↻ Sync from Code</button></div>' +
+    '<div class="block-layout"><div class="block-palette"><b>Build</b>' +
+    Object.entries(blockLibrary).map(([group,items]) =>
+      '<div class="block-group"><small>'+group.toUpperCase()+'</small>'+items.map(item =>
+        '<button class="palette-block '+item.color+'" draggable="true" data-block-type="'+item.type+'">'+item.icon+' '+item.label+'</button>'
+      ).join("")+'</div>'
+    ).join("") +
+    '</div><div class="block-canvas" id="blockCanvas"></div></div>';
+  const canvasEl=document.getElementById("blockCanvas");
+  blockState.forEach((block,index)=>{
+    const el=document.createElement("div");
+    el.className="saral-block "+(block.type==="start"||block.type==="touch"?"event-block":"action-block");
+    el.dataset.index=index;
+    el.draggable=true;
+    el.innerHTML='<span class="block-grip">⋮⋮</span><span class="block-icon">'+
+      (block.type==="start"?"🚩":block.type==="touch"?"🤝":block.type==="score"?"🏆":block.type==="move"?"✦":block.type==="show"?"💬":"🔀")+
+      '</span><div class="block-content"><b>'+escapeHtml(blockLabel(block))+'</b><div class="block-fields">'+
+      (block.type==="touch" ? '<select data-field="player">'+things.map(t=>'<option value="'+escapeHtml(t.id)+'" '+(t.id===(block.player||"player")?"selected":"")+'>'+escapeHtml(t.label)+'</option>').join("")+'</select><span>touches</span><select data-field="object">'+things.filter(t=>t.type==="OBJECT").map(t=>'<option value="'+escapeHtml(t.id)+'" '+(t.id===(block.object||"star")?"selected":"")+'>'+escapeHtml(t.label)+'</option>').join("")+'</select>' : "")+
+      (block.type==="score" ? '<input data-field="amount" type="number" value="'+escapeHtml(block.amount||1)+'" aria-label="score amount">' : "")+
+      (block.type==="move" ? '<select data-field="object">'+things.map(t=>'<option value="'+escapeHtml(t.id)+'" '+(t.id===(block.object||"star")?"selected":"")+'>'+escapeHtml(t.label)+'</option>').join("")+'</select><input data-field="x" type="number" value="'+escapeHtml(block.x||0)+'"><input data-field="y" type="number" value="'+escapeHtml(block.y||0)+'">' : "")+
+      (block.type==="show" ? '<input data-field="message" value="'+escapeHtml(block.message||"Hello from SARAL")+'" aria-label="message">' : "")+
+      (block.type==="if" ? '<input data-field="condition" value="'+escapeHtml(block.condition||"SCORE > 0")+'" aria-label="condition">' : "")+
+      '</div></div><button class="block-delete" title="Delete block">×</button>';
+    el.addEventListener("dragstart",e=>{e.dataTransfer.setData("text/plain",String(index));el.classList.add("dragging");});
+    el.addEventListener("dragend",()=>el.classList.remove("dragging"));
+    el.querySelectorAll("[data-field]").forEach(input=>input.addEventListener("input",()=>{
+      block[input.dataset.field]=input.value;
+      syncBlocksToCode();
+    }));
+    el.querySelector(".block-delete").onclick=()=>{blockState.splice(index,1);renderBlockWorkspace();syncBlocksToCode();};
+    canvasEl.appendChild(el);
+  });
+  canvasEl.addEventListener("dragover",e=>{e.preventDefault();canvasEl.classList.add("drop-ready");});
+  canvasEl.addEventListener("dragleave",()=>canvasEl.classList.remove("drop-ready"));
+  canvasEl.addEventListener("drop",e=>{
+    e.preventDefault();canvasEl.classList.remove("drop-ready");
+    const paletteType=e.dataTransfer.getData("block-type");
+    const existing=e.dataTransfer.getData("text/plain");
+    if(paletteType){blockState.push({type:paletteType});}
+    else if(existing!==""){const from=Number(existing);const [moved]=blockState.splice(from,1);blockState.push(moved);}
+    renderBlockWorkspace();syncBlocksToCode();
+  });
+  host.querySelectorAll(".palette-block").forEach(btn=>btn.addEventListener("dragstart",e=>e.dataTransfer.setData("block-type",btn.dataset.blockType)));
+  document.getElementById("syncBlocksBtn").onclick=()=>{blockState=sourceToBlocks(code.value);renderBlockWorkspace();setStatus("Blocks synced from SARAL code");};
+}
+
+function syncBlocksToCode() {
+  const source=blocksToSource(blockState);
+  code.value=source;
+  lastSource=source;
+  localStorage.setItem("saral-web-code",source);
+  lineNumbers();
+  saveProjectState();
+  execute(source);
+  setStatus("Blocks → SARAL code");
+}
+
+function openBlocksMode() {
+  blockState=sourceToBlocks(code.value);
+  const mini=document.querySelector(".code-mini");
+  mini.style.display="none";
+  document.querySelector(".block-workspace")?.remove();
+  const host=document.createElement("div");
+  host.id="blockWorkspace";
+  host.className="block-workspace";
+  mini.parentElement.appendChild(host);
+  renderBlockWorkspace();
+}
+
+function openCodeMode() {
+  document.querySelector(".block-workspace")?.remove();
+  document.querySelector(".code-mini").style.display="block";
+  code.focus();
+  setStatus("SARAL code editor");
+}
+
 function openWorkspacePanel(title) {
   const level=Number(localStorage.getItem("saral-class")||7);
   const actions = {
@@ -922,8 +1083,8 @@ document.getElementById("stopBtn").addEventListener("click",()=>{playing=false;g
 document.getElementById("stopGameBtn").addEventListener("click",()=>{playing=false;gameStatus.textContent="Stopped";setStatus("Stopped");});
 document.getElementById("restartBtn").addEventListener("click",()=>{playing=false;execute(code.value);gameStatus.textContent="Ready";setStatus("Restarted");});
 document.getElementById("restartGameBtn").addEventListener("click",()=>{playing=false;execute(code.value);gameStatus.textContent="Ready";setStatus("Restarted");});
-document.getElementById("codeTab").addEventListener("click",()=>{document.querySelector(".mode-tabs .active")?.classList.remove("active");document.getElementById("codeTab").classList.add("active");document.querySelector(".code-mini").style.display="block";code.focus();});
-document.querySelector(".mode-tabs button:not(#codeTab)").addEventListener("click",e=>{document.getElementById("codeTab").classList.remove("active");e.currentTarget.classList.add("active");document.querySelector(".code-mini").style.display="none";});
+document.getElementById("codeTab").addEventListener("click",()=>{document.querySelector(".mode-tabs .active")?.classList.remove("active");document.getElementById("codeTab").classList.add("active");openCodeMode();});
+document.getElementById("blocksTab").addEventListener("click",()=>{document.querySelector(".mode-tabs .active")?.classList.remove("active");document.getElementById("blocksTab").classList.add("active");openBlocksMode();});
 document.getElementById("topnav").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;document.querySelectorAll("#topnav button").forEach(x=>x.classList.remove("active"));b.classList.add("active");openWorkspacePanel(b.dataset.tab);});
 document.getElementById("rail").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;document.querySelectorAll("#rail button").forEach(x=>x.classList.remove("active"));b.classList.add("active");openWorkspacePanel(b.dataset.rail);});
 document.getElementById("challengeBtn")?.addEventListener("click",()=>openWorkspacePanel("Challenges"));
