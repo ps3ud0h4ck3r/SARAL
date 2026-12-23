@@ -24,7 +24,13 @@ pub fn compile_source(source: &str) -> String {
 
 #[wasm_bindgen]
 pub fn run_source(source: &str) -> String {
-    match compile_internal(source).and_then(|p| execute(&p)) {
+    run_source_with_keys(source, "")
+}
+
+#[wasm_bindgen]
+pub fn run_source_with_keys(source: &str, keys: &str) -> String {
+    let pressed = keys.split(',').filter(|k| !k.is_empty()).map(|k| k.trim().to_ascii_uppercase()).collect::<std::collections::HashSet<_>>();
+    match compile_internal(source).and_then(|p| execute(&p, &pressed)) {
         Ok(out) => out,
         Err(e) => format!("Runtime error: {}", e),
     }
@@ -48,7 +54,7 @@ struct Vm {
 }
 struct Frame { return_pc: usize, bindings: Vec<(String, Option<Value>)> }
 
-fn execute(program: &bytecode::Program) -> Result<String, String> {
+fn execute(program: &bytecode::Program, pressed_keys: &std::collections::HashSet<String>) -> Result<String, String> {
     let mut vm = Vm { vars: HashMap::new(), temps: HashMap::new(), calls: Vec::new(),
         output: String::new(), rng: 0x9E3779B97F4A7C15, score: 0.0, lives: 0.0 };
     let mut pc=0usize;
@@ -83,19 +89,27 @@ fn execute(program: &bytecode::Program) -> Result<String, String> {
             }
             InstructionCode::ClearScreen => {vm.output.clear();pc+=1;}
             InstructionCode::Solve{variable,a,b,c,d} => {let den=a-c;if den==0.0{return Err("Equation has no unique solution".into())}vm.vars.insert(variable.clone(),Value::Number((d-b)/den));pc+=1;}
-            InstructionCode::Score(v)=>{vm.score=number(vm.resolve(v)?,"SCORE")?;vm.vars.insert("SCORE".into(),Value::Number(vm.score));pc+=1;}
-            InstructionCode::Lives(v)=>{vm.lives=number(vm.resolve(v)?,"LIVES")?;vm.vars.insert("LIVES".into(),Value::Number(vm.lives));pc+=1;}
+            InstructionCode::Score(v)=>{vm.score=number(vm.resolve(v)?,"SCORE")?;vm.vars.insert("SCORE".into(),Value::Number(vm.score));vm.output.push_str(&format!("@SCORE|{}\n",vm.score));pc+=1;}
+            InstructionCode::Lives(v)=>{vm.lives=number(vm.resolve(v)?,"LIVES")?;vm.vars.insert("LIVES".into(),Value::Number(vm.lives));vm.output.push_str(&format!("@LIVES|{}\n",vm.lives));pc+=1;}
             InstructionCode::Random{destination,max}=>{let m=number(vm.resolve(max)?,"RANDOM")?;let v=if m<=0.0{0.0}else{(next_random(&mut vm.rng) as f64)%(m.floor()+1.0)};vm.temps.insert(*destination,Value::Number(v));pc+=1;}
-            InstructionCode::KeyPressed{destination,..}|InstructionCode::Touches{destination,..}=>{vm.temps.insert(*destination,Value::Boolean(false));pc+=1;}
-            InstructionCode::Graph{x,y}=>{vm.output.push_str(&format!("[graph {}, {}]\n",vm.resolve(x)?,vm.resolve(y)?));pc+=1;}
-            InstructionCode::DrawCircle{radius,x,y}=>{vm.output.push_str(&format!("[draw circle radius={} x={} y={}]\n",vm.resolve(radius)?,vm.resolve(x)?,vm.resolve(y)?));pc+=1;}
-            InstructionCode::DrawRectangle{width,height,x,y}=>{vm.output.push_str(&format!("[draw rectangle width={} height={} x={} y={}]\n",vm.resolve(width)?,vm.resolve(height)?,vm.resolve(x)?,vm.resolve(y)?));pc+=1;}
-            InstructionCode::GameStart{name}=>{vm.output.push_str(&format!("[game {}]\n",vm.resolve(name)?));pc+=1;}
-            InstructionCode::CreatePlayer{name}=>{vm.output.push_str(&format!("[player {}]\n",name));pc+=1;}
-            InstructionCode::CreateObject{name}=>{vm.output.push_str(&format!("[object {}]\n",name));pc+=1;}
-            InstructionCode::Position{name,x,y}=>{vm.output.push_str(&format!("[position {} {} {}]\n",name,vm.resolve(x)?,vm.resolve(y)?));pc+=1;}
-            InstructionCode::Move{name,x,y}=>{vm.output.push_str(&format!("[move {} {} {}]\n",name,vm.resolve(x)?,vm.resolve(y)?));pc+=1;}
-            InstructionCode::Velocity{name,x,y}=>{vm.output.push_str(&format!("[velocity {} {} {}]\n",name,vm.resolve(x)?,vm.resolve(y)?));pc+=1;}
+            InstructionCode::KeyPressed{destination,key}=>{
+                let value = match vm.resolve(key)? {
+                    Value::String(k) => pressed_keys.contains(&k.to_ascii_uppercase()),
+                    Value::Number(n) => pressed_keys.contains(&n.to_string()),
+                    _ => false,
+                };
+                vm.temps.insert(*destination,Value::Boolean(value)); pc+=1;
+            }
+            InstructionCode::Touches{destination,..}=>{vm.temps.insert(*destination,Value::Boolean(false));pc+=1;}
+            InstructionCode::Graph{x,y}=>{vm.output.push_str(&format!("@GRAPH|{}|{}\n",vm.resolve(x)?,vm.resolve(y)?));pc+=1;}
+            InstructionCode::DrawCircle{radius,x,y}=>{vm.output.push_str(&format!("@CIRCLE|{}|{}|{}\n",vm.resolve(x)?,vm.resolve(y)?,vm.resolve(radius)?));pc+=1;}
+            InstructionCode::DrawRectangle{width,height,x,y}=>{vm.output.push_str(&format!("@RECT|{}|{}|{}|{}\n",vm.resolve(x)?,vm.resolve(y)?,vm.resolve(width)?,vm.resolve(height)?));pc+=1;}
+            InstructionCode::GameStart{name}=>{vm.output.push_str(&format!("@GAME|{}\n",vm.resolve(name)?));pc+=1;}
+            InstructionCode::CreatePlayer{name}=>{vm.output.push_str(&format!("@PLAYER|{}\n",name));pc+=1;}
+            InstructionCode::CreateObject{name}=>{vm.output.push_str(&format!("@OBJECT|{}\n",name));pc+=1;}
+            InstructionCode::Position{name,x,y}=>{vm.output.push_str(&format!("@POSITION|{}|{}|{}\n",name,vm.resolve(x)?,vm.resolve(y)?));pc+=1;}
+            InstructionCode::Move{name,x,y}=>{vm.output.push_str(&format!("@MOVE|{}|{}|{}\n",name,vm.resolve(x)?,vm.resolve(y)?));pc+=1;}
+            InstructionCode::Velocity{name,x,y}=>{vm.output.push_str(&format!("@VELOCITY|{}|{}|{}\n",name,vm.resolve(x)?,vm.resolve(y)?));pc+=1;}
             InstructionCode::Wait(_)|InstructionCode::Boundary{..}|InstructionCode::GameOver|InstructionCode::Restart|
             InstructionCode::Sprite{..}|InstructionCode::Background{..}|InstructionCode::Sound{..}|InstructionCode::Music{..}|
             InstructionCode::StopMusic|InstructionCode::SceneStart{..}|InstructionCode::EventHandler{..}|InstructionCode::Emit(_)|
