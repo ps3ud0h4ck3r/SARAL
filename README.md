@@ -83,7 +83,7 @@ Native Rust compilation still requires a machine with `rustc` and `cargo` instal
 
 ## Web Version
 
-**SARAL Web Studio:** https://ps3ud0h4ck3r.github.io/SARAL/
+**SARAL Web Studio:** The real SARAL compiler and bytecode runtime are compiled to WebAssembly and packaged by the `SARAL Web Studio` GitHub Actions workflow. GitHub Pages deployment is configured, but the repository owner must enable Pages for GitHub Actions in repository settings before the public browser URL becomes active.
 
 Run SARAL directly in your browser, with no installation required.
 
