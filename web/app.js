@@ -662,9 +662,8 @@ document.getElementById("codeTab").addEventListener("click",()=>{document.queryS
 document.querySelector(".mode-tabs button:not(#codeTab)").addEventListener("click",e=>{document.getElementById("codeTab").classList.remove("active");e.currentTarget.classList.add("active");document.querySelector(".code-mini").style.display="none";});
 document.getElementById("topnav").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;document.querySelectorAll("#topnav button").forEach(x=>x.classList.remove("active"));b.classList.add("active");notice(b.dataset.tab+" opened");});
 document.getElementById("rail").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;document.querySelectorAll("#rail button").forEach(x=>x.classList.remove("active"));b.classList.add("active");notice(b.dataset.rail+" selected");});
-document.querySelectorAll(".thing").forEach(t=>t.addEventListener("click",()=>{document.querySelectorAll(".thing").forEach(x=>x.classList.remove("selected"));t.classList.add("selected");notice(t.querySelector("b")?.textContent+" selected");}));
-document.querySelector(".add").addEventListener("click",()=>{const card=document.getElementById("thingsCard"),n=document.createElement("div");n.className="thing";n.innerHTML='<span class="thing-icon">✨</span><div><b>New Thing</b><small>Game Object</small></div><span>•••</span>';card.insertBefore(n,card.querySelector(".character-card"));n.onclick=()=>{document.querySelectorAll(".thing").forEach(x=>x.classList.remove("selected"));n.classList.add("selected");notice("New Thing selected");};notice("New Thing added");});
-document.querySelector(".another").addEventListener("click",()=>{notice("New rule ready. Edit the SARAL code below.");code.focus();});
-document.querySelector(".guide-card .next").addEventListener("click",()=>notice("Challenge opened: add more stars and make the game harder."));
-document.querySelector(".project-actions .ghost").addEventListener("click",()=>notice("Project actions opened"));
+document.getElementById("challengeBtn")?.addEventListener("click",()=>openWorkspacePanel("Challenges"));
+wireStudioControls();
+applyProjectStateToTitle();
+
 applyLevel(Number(localStorage.getItem("saral-class")||7));
