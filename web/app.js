@@ -739,6 +739,123 @@ function openWorkspacePanel(title) {
 }
 
 
+function initMotionSystem() {
+  const content = document.querySelector(".content");
+  const hero = document.querySelector(".project-head");
+  if (!content) return;
+
+  document.body.classList.add("motion-ready");
+
+  const layers = [".topbar", ".project-head", ".things-card", ".preview-card", ".rules-card", ".guide-card", ".editor-card"];
+  layers.forEach((selector, index) => {
+    document.querySelectorAll(selector).forEach(el => {
+      el.dataset.parallaxDepth = String((index % 4) + 1);
+    });
+  });
+
+  function reveal() {
+    const viewport = content.getBoundingClientRect();
+    document.querySelectorAll(".card, .project-head, .project-actions").forEach((el, index) => {
+      const r = el.getBoundingClientRect();
+      if (r.top < viewport.bottom - 35 && r.bottom > viewport.top + 20) {
+        el.classList.add("scroll-revealed");
+        el.style.setProperty("--reveal-index", String(index % 8));
+      }
+    });
+  }
+
+  function parallax() {
+    const scrollTop = content.scrollTop;
+    document.querySelectorAll("[data-parallax-depth]").forEach(el => {
+      const depth = Number(el.dataset.parallaxDepth) || 1;
+      const r = el.getBoundingClientRect();
+      const center = r.top + r.height / 2;
+      const viewportCenter = window.innerHeight / 2;
+      const offset = Math.max(-18, Math.min(18, (viewportCenter - center) * depth * 0.012));
+      el.style.setProperty("--parallax-y", offset.toFixed(2) + "px");
+    });
+    document.documentElement.style.setProperty("--scroll-progress",
+      Math.min(1, scrollTop / Math.max(1, content.scrollHeight - content.clientHeight)).toFixed(3));
+    reveal();
+  }
+
+  content.addEventListener("scroll", parallax, {passive:true});
+  window.addEventListener("resize", reveal);
+  requestAnimationFrame(() => { reveal(); parallax(); });
+
+  document.querySelectorAll(".card, .btn, .add, .another, .thing, .action").forEach(el => {
+    el.addEventListener("pointermove", e => {
+      const r = el.getBoundingClientRect();
+      const x = ((e.clientX - r.left) / Math.max(1, r.width)) * 100;
+      const y = ((e.clientY - r.top) / Math.max(1, r.height)) * 100;
+      el.style.setProperty("--mx", x.toFixed(1) + "%");
+      el.style.setProperty("--my", y.toFixed(1) + "%");
+    });
+    el.addEventListener("pointerleave", () => {
+      el.style.removeProperty("--mx");
+      el.style.removeProperty("--my");
+    });
+  });
+
+  const title = document.getElementById("projectTitle");
+  if (title && !title.dataset.kinetic) {
+    title.dataset.kinetic = "1";
+    const textNode = title.childNodes[0];
+    if (textNode) {
+      const text = textNode.textContent.trim();
+      textNode.textContent = "";
+      const frag = document.createDocumentFragment();
+      [...text].forEach((char, i) => {
+        const span = document.createElement("span");
+        span.className = "kinetic-char";
+        span.textContent = char === " " ? "\\u00a0" : char;
+        span.style.setProperty("--char-index", i);
+        frag.appendChild(span);
+      });
+      title.insertBefore(frag, title.firstChild);
+    }
+  }
+
+  if (hero && !hero.dataset.liquid) {
+    hero.dataset.liquid = "1";
+    const blob = document.createElement("div");
+    blob.className = "liquid-blob";
+    blob.setAttribute("aria-hidden", "true");
+    hero.appendChild(blob);
+  }
+}
+
+function triggerSpatialTransition(target, direction = "forward") {
+  if (!target) return;
+  target.classList.remove("spatial-enter", "spatial-back");
+  void target.offsetWidth;
+  target.classList.add(direction === "back" ? "spatial-back" : "spatial-enter");
+}
+
+const originalOpenModal = openModal;
+openModal = function(title, html) {
+  originalOpenModal(title, html);
+  triggerSpatialTransition(document.querySelector(".modal"), "forward");
+};
+
+const originalCloseModal = closeModal;
+closeModal = function() {
+  const modal = document.querySelector(".modal");
+  if (modal) {
+    modal.classList.add("spatial-exit");
+    setTimeout(() => originalCloseModal(), 180);
+  } else {
+    originalCloseModal();
+  }
+};
+
+const originalApplyLevel = applyLevel;
+applyLevel = function(level) {
+  originalApplyLevel(level);
+  triggerSpatialTransition(document.querySelector(".dashboard"), "forward");
+  requestAnimationFrame(initMotionSystem);
+};
+
 function wireStudioControls() {
   document.getElementById("addThingBtn")?.addEventListener("click", addThing);
   document.getElementById("addRuleBtn")?.addEventListener("click", addRule);
