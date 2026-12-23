@@ -81,6 +81,12 @@ SARAL 1.0.0 is an architectural and implementation milestone. The source tree an
 Native Rust compilation still requires a machine with `rustc` and `cargo` installed.
 
 
+## Web Version
+
+**SARAL Web Studio:** https://ps3ud0h4ck3r.github.io/SARAL/
+
+Run SARAL directly in your browser, with no installation required.
+
 ## Downloads
 
 ### Linux
