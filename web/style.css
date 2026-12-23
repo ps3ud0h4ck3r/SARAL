@@ -255,3 +255,25 @@ body.motion-ready{
   *,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;scroll-behavior:auto!important;transition-duration:.01ms!important}
   .content:before,.content:after,.liquid-blob{animation:none}
 }
+
+
+/* Interactive SARAL Blocks */
+.block-workspace{margin:0 10px 10px;border:1px solid rgba(255,255,255,.12);border-radius:16px;background:rgba(5,8,28,.48);overflow:hidden;min-height:235px}
+.block-toolbar{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px;border-bottom:1px solid rgba(255,255,255,.1);background:rgba(255,255,255,.035)}
+.block-toolbar b{display:block;font:800 15px "Space Grotesk"}.block-toolbar small{color:#aaa7c7}
+.block-layout{display:grid;grid-template-columns:170px 1fr;min-height:210px}
+.block-palette{padding:10px;border-right:1px solid rgba(255,255,255,.09);background:rgba(255,255,255,.02)}
+.block-palette>b{display:block;margin-bottom:7px}.block-group{margin-bottom:9px}.block-group small{color:#8f8aa8;font-size:9px;font-weight:900}
+.palette-block{display:block;width:100%;margin:5px 0;padding:8px 9px;border:1px solid rgba(255,255,255,.12);border-radius:10px;text-align:left;color:#fff;font-weight:800;cursor:grab;box-shadow:3px 3px 8px rgba(0,0,0,.25)}
+.palette-block.green,.saral-block.event-block{background:linear-gradient(135deg,#20a86e,#176b55)}
+.palette-block.orange{background:linear-gradient(135deg,#f39a2e,#b95c18)}
+.palette-block.purple{background:linear-gradient(135deg,#8e5cff,#5831b9)}
+.palette-block.blue{background:linear-gradient(135deg,#3d9fff,#2365b8)}
+.palette-block.pink{background:linear-gradient(135deg,#ef4aa5,#ad2775)}
+.palette-block.cyan{background:linear-gradient(135deg,#22c8d9,#197c9c)}
+.block-canvas{padding:12px;min-height:210px;transition:background .2s ease}.block-canvas.drop-ready{background:rgba(118,83,255,.09)}
+.saral-block{display:flex;align-items:center;gap:8px;padding:8px 10px;margin:7px 0;border-radius:12px;border:1px solid rgba(255,255,255,.14);box-shadow:4px 5px 12px rgba(0,0,0,.25);cursor:grab;animation:blockIn .25s ease both}
+.saral-block.action-block{background:linear-gradient(135deg,rgba(118,83,255,.85),rgba(62,45,140,.85))}
+.saral-block .block-grip{color:#c4bfff;font-size:12px}.block-icon{font-size:17px}.block-content{flex:1;min-width:0}.block-content b{display:block;font-size:12px}.block-fields{display:flex;gap:5px;align-items:center;flex-wrap:wrap;margin-top:5px}.block-fields input,.block-fields select{min-width:58px;max-width:170px;background:rgba(5,7,25,.62);border:1px solid rgba(255,255,255,.18);color:#fff;border-radius:7px;padding:4px 6px;font:11px system-ui}.block-fields input[type="number"]{width:58px}.block-delete{border:0;background:rgba(0,0,0,.2);border-radius:7px;color:#fff;width:25px;height:25px;font-size:17px}.dragging{opacity:.45}
+@keyframes blockIn{from{opacity:0;transform:translateY(8px) scale(.98)}to{opacity:1;transform:none}}
+@media(max-width:720px){.block-layout{grid-template-columns:1fr}.block-palette{border-right:0;border-bottom:1px solid rgba(255,255,255,.09);display:grid;grid-template-columns:1fr 1fr;gap:4px}.block-group{margin:0}.palette-block{font-size:10px}.block-toolbar small{display:none}}
