@@ -47,6 +47,8 @@ let playing = false;
 let frame = 0;
 let lastFrame = 0;
 let images = new Map();
+let touchKeys = new Set();
+let lastSource = "";
 let audio = new Map();
 
 function lineNumbers() {
@@ -201,7 +203,8 @@ function drawCommands(commands) {
 
 function execute(source) {
   try {
-    const keys = [...pressed].join(",");
+    lastSource = source;
+    const keys = [...new Set([...pressed, ...touchKeys])].join(",");
     const result = run_source_with_keys(source, keys);
     const parsed = parseCommands(result);
     show(parsed.text || "(program finished with no text output)");
@@ -317,4 +320,27 @@ document.querySelectorAll("[data-example]").forEach(button => {
 });
 
 document.getElementById("compileBtn")?.addEventListener("click", compile);
+
+document.querySelectorAll("[data-key]").forEach(button => {
+  const key = button.dataset.key;
+  const press = event => {
+    event.preventDefault();
+    touchKeys.add(key);
+    if (!playing) run();
+  };
+  const release = event => {
+    event.preventDefault();
+    touchKeys.delete(key);
+  };
+  button.addEventListener("pointerdown", press);
+  button.addEventListener("pointerup", release);
+  button.addEventListener("pointercancel", release);
+  button.addEventListener("pointerleave", release);
+});
+
+window.addEventListener("blur", () => {
+  pressed.clear();
+  touchKeys.clear();
+});
+
 boot();
