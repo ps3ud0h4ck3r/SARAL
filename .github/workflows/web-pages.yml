@@ -21,10 +21,40 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/configure-pages@v5
-      - uses: actions/upload-pages-artifact@v3
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          target: wasm32-unknown-unknown
+
+      - name: Install wasm-pack
+        shell: bash
+        run: |
+          curl https://rustwasm.github.io/wasm-pack/installer/init.sh -sSf | sh
+
+      - name: Build real SARAL WebAssembly compiler/runtime
+        shell: bash
+        run: |
+          wasm-pack build --target web --release --out-dir web/pkg
+
+      - name: Verify WebAssembly package
+        shell: bash
+        run: |
+          test -f web/pkg/saral.js
+          test -f web/pkg/saral_bg.wasm
+          grep -q "run_source" web/pkg/saral.js
+          grep -q "check_source" web/pkg/saral.js
+
+      - name: Configure Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
         with:
           path: web
+
       - id: deployment
+        name: Deploy to GitHub Pages
         uses: actions/deploy-pages@v4
