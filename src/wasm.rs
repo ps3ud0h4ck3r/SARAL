@@ -1,0 +1,157 @@
+use std::collections::HashMap;
+use wasm_bindgen::prelude::*;
+
+use crate::ast::BinaryOperator;
+use crate::bytecode::{self, InstructionCode};
+use crate::ir::{Operand, Value};
+use crate::{lexer, lower, parser};
+
+#[wasm_bindgen]
+pub fn version() -> String { crate::VERSION.to_string() }
+
+#[wasm_bindgen]
+pub fn check_source(source: &str) -> String {
+    match compile_internal(source) { Ok(_) => "OK".into(), Err(e) => e }
+}
+
+#[wasm_bindgen]
+pub fn compile_source(source: &str) -> String {
+    match compile_internal(source) {
+        Ok(program) => format!("OK, {} bytecode instructions", program.instructions.len()),
+        Err(e) => e,
+    }
+}
+
+#[wasm_bindgen]
+pub fn run_source(source: &str) -> String {
+    match compile_internal(source).and_then(|p| execute(&p)) {
+        Ok(out) => out,
+        Err(e) => format!("Runtime error: {}", e),
+    }
+}
+
+fn compile_internal(source: &str) -> Result<bytecode::Program, String> {
+    let tokens = lexer::lex(source);
+    let program = parser::parse(&tokens).map_err(|e| format!("Parse error: {}", e))?;
+    let ir = lower::lower(&program);
+    bytecode::compile(&ir).map_err(|e| format!("Bytecode error: {}", e))
+}
+
+struct Vm {
+    vars: HashMap<String, Value>,
+    temps: HashMap<usize, Value>,
+    calls: Vec<Frame>,
+    output: String,
+    rng: u64,
+    score: f64,
+    lives: f64,
+}
+struct Frame { return_pc: usize, bindings: Vec<(String, Option<Value>)> }
+
+fn execute(program: &bytecode::Program) -> Result<String, String> {
+    let mut vm = Vm { vars: HashMap::new(), temps: HashMap::new(), calls: Vec::new(),
+        output: String::new(), rng: 0x9E3779B97F4A7C15, score: 0.0, lives: 0.0 };
+    let mut pc=0usize;
+    let mut steps=0usize;
+    while pc < program.instructions.len() {
+        steps+=1;
+        if steps>2_000_000 { return Err("Execution stopped after 2,000,000 instructions. Check for an infinite loop.".into()); }
+        match &program.instructions[pc] {
+            InstructionCode::Load{destination,value} => { vm.temps.insert(*destination,vm.resolve(value)?); pc+=1; }
+            InstructionCode::Store{name,value} => { vm.vars.insert(name.clone(),vm.resolve(value)?); pc+=1; }
+            InstructionCode::Binary{destination,left,operator,right} => { let v=binary(vm.resolve(left)?,*operator,vm.resolve(right)?)?; vm.temps.insert(*destination,v); pc+=1; }
+            InstructionCode::MathCall{destination,name,arguments} => { let a=arguments.iter().map(|x|vm.resolve(x)).collect::<Result<Vec<_>,_>>()?; vm.temps.insert(*destination,math_call(name,a,&mut vm.rng)?); pc+=1; }
+            InstructionCode::MakeList{destination,items} => { let v=items.iter().map(|x|vm.resolve(x)).collect::<Result<Vec<_>,_>>()?; vm.temps.insert(*destination,Value::List(v)); pc+=1; }
+            InstructionCode::Index{destination,collection,index} => {
+                let c=vm.resolve(collection)?; let i=number(vm.resolve(index)?,"INDEX")? as usize;
+                let v=match c { Value::List(v)=>v.get(i).cloned().ok_or("INDEX is out of bounds")?, Value::String(v)=>v.chars().nth(i).map(|c|Value::String(c.to_string())).ok_or("INDEX is out of bounds")?, _=>return Err("INDEX requires a list or string".into()) };
+                vm.temps.insert(*destination,v); pc+=1;
+            }
+            InstructionCode::Length{destination,collection} => { let n=match vm.resolve(collection)? { Value::List(v)=>v.len(),Value::String(v)=>v.chars().count(),_=>return Err("LENGTH requires a list or string".into())}; vm.temps.insert(*destination,Value::Number(n as f64)); pc+=1; }
+            InstructionCode::Print(v) => { vm.output.push_str(&format!("{}\n",vm.resolve(v)?)); pc+=1; }
+            InstructionCode::Input{..} => return Err("INPUT needs the Web UI input bridge and is not enabled in this first WebAssembly runtime.".into()),
+            InstructionCode::Jump{target} => pc=*target,
+            InstructionCode::JumpIfFalse{condition,target} => match vm.resolve(condition)? { Value::Boolean(true)=>pc+=1,Value::Boolean(false)=>pc=*target,_=>return Err("IF condition must be TRUE or FALSE".into()) },
+            InstructionCode::Call{target,arguments,parameters} => {
+                let vals=arguments.iter().map(|x|vm.resolve(x)).collect::<Result<Vec<_>,_>>()?;
+                if vals.len()!=parameters.len(){return Err("Function argument count mismatch".into())}
+                let bindings=parameters.iter().zip(vals).map(|(n,v)|(n.clone(),vm.vars.insert(n.clone(),v))).collect();
+                vm.calls.push(Frame{return_pc:pc+1,bindings}); pc=*target;
+            }
+            InstructionCode::Return => {
+                if let Some(f)=vm.calls.pop(){for (n,old) in f.bindings{match old{Some(v)=>{vm.vars.insert(n,v);},None=>{vm.vars.remove(&n);}}} pc=f.return_pc;} else {break}
+            }
+            InstructionCode::ClearScreen => {vm.output.clear();pc+=1;}
+            InstructionCode::Solve{variable,a,b,c,d} => {let den=a-c;if den==0.0{return Err("Equation has no unique solution".into())}vm.vars.insert(variable.clone(),Value::Number((d-b)/den));pc+=1;}
+            InstructionCode::Score(v)=>{vm.score=number(vm.resolve(v)?,"SCORE")?;vm.vars.insert("SCORE".into(),Value::Number(vm.score));pc+=1;}
+            InstructionCode::Lives(v)=>{vm.lives=number(vm.resolve(v)?,"LIVES")?;vm.vars.insert("LIVES".into(),Value::Number(vm.lives));pc+=1;}
+            InstructionCode::Random{destination,max}=>{let m=number(vm.resolve(max)?,"RANDOM")?;let v=if m<=0.0{0.0}else{(next_random(&mut vm.rng) as f64)%(m.floor()+1.0)};vm.temps.insert(*destination,Value::Number(v));pc+=1;}
+            InstructionCode::KeyPressed{destination,..}|InstructionCode::Touches{destination,..}=>{vm.temps.insert(*destination,Value::Boolean(false));pc+=1;}
+            InstructionCode::Graph{x,y}=>{vm.output.push_str(&format!("[graph {}, {}]\n",vm.resolve(x)?,vm.resolve(y)?));pc+=1;}
+            InstructionCode::DrawCircle{radius,x,y}=>{vm.output.push_str(&format!("[draw circle radius={} x={} y={}]\n",vm.resolve(radius)?,vm.resolve(x)?,vm.resolve(y)?));pc+=1;}
+            InstructionCode::DrawRectangle{width,height,x,y}=>{vm.output.push_str(&format!("[draw rectangle width={} height={} x={} y={}]\n",vm.resolve(width)?,vm.resolve(height)?,vm.resolve(x)?,vm.resolve(y)?));pc+=1;}
+            InstructionCode::GameStart{name}=>{vm.output.push_str(&format!("[game {}]\n",vm.resolve(name)?));pc+=1;}
+            InstructionCode::CreatePlayer{name}=>{vm.output.push_str(&format!("[player {}]\n",name));pc+=1;}
+            InstructionCode::CreateObject{name}=>{vm.output.push_str(&format!("[object {}]\n",name));pc+=1;}
+            InstructionCode::Position{name,x,y}=>{vm.output.push_str(&format!("[position {} {} {}]\n",name,vm.resolve(x)?,vm.resolve(y)?));pc+=1;}
+            InstructionCode::Move{name,x,y}=>{vm.output.push_str(&format!("[move {} {} {}]\n",name,vm.resolve(x)?,vm.resolve(y)?));pc+=1;}
+            InstructionCode::Velocity{name,x,y}=>{vm.output.push_str(&format!("[velocity {} {} {}]\n",name,vm.resolve(x)?,vm.resolve(y)?));pc+=1;}
+            InstructionCode::Wait(_)|InstructionCode::Boundary{..}|InstructionCode::GameOver|InstructionCode::Restart|
+            InstructionCode::Sprite{..}|InstructionCode::Background{..}|InstructionCode::Sound{..}|InstructionCode::Music{..}|
+            InstructionCode::StopMusic|InstructionCode::SceneStart{..}|InstructionCode::EventHandler{..}|InstructionCode::Emit(_)|
+            InstructionCode::EventReturn|InstructionCode::QuizStart{..}|InstructionCode::QuizQuestion{..}|InstructionCode::QuizOptions{..}|
+            InstructionCode::QuizAnswer{..}|InstructionCode::QuizScore{..}|InstructionCode::QuizTimer{..}|InstructionCode::QuizRandomize|
+            InstructionCode::Flashcard{..}|InstructionCode::LessonStart{..}|InstructionCode::BotStart{..}|InstructionCode::UserSaysHandler{..}|
+            InstructionCode::Reply(_)|InstructionCode::Remember{..} => {pc+=1;}
+        }
+    }
+    Ok(vm.output.trim_end_matches('\n').to_string())
+}
+
+impl Vm {
+    fn resolve(&self,o:&Operand)->Result<Value,String>{match o{Operand::Constant(v)=>Ok(v.clone()),Operand::Variable(n)=>self.vars.get(n).cloned().ok_or_else(||format!("Unknown variable '{}'",n)),Operand::Temporary(i)=>self.temps.get(i).cloned().ok_or_else(||format!("Unknown temporary %{}",i))}}
+}
+
+fn number(v:Value,n:&str)->Result<f64,String>{match v{Value::Number(v)=>Ok(v),_=>
+Err(format!("{} requires a number",n))}}
+fn next_random(s:&mut u64)->u64{*s=s.wrapping_mul(6364136223846793005).wrapping_add(1);*s}
+
+fn math_call(name:&str,args:Vec<Value>,rng:&mut u64)->Result<Value,String>{
+ let n=name.to_ascii_uppercase();
+ match n.as_str(){
+  "RANDOM_INT"=>match args.as_slice(){[Value::Number(a),Value::Number(b)] if a.fract()==0.0&&b.fract()==0.0&&a<=b=>{let span=(*b as i64-*a as i64+1)as u64;Ok(Value::Number(*a+(next_random(rng)%span)as f64))},_=>Err("RANDOM_INT expects integer min and max".into())},
+  "LENGTH"=>match args.as_slice(){[Value::String(v)]=>Ok(Value::Number(v.chars().count()as f64)),[Value::List(v)]=>Ok(Value::Number(v.len()as f64)),_=>
+Err("LENGTH expects a string or list".into())},
+  "UPPER"=>string_one(args,"UPPER",|v|v.to_uppercase()),"LOWER"=>string_one(args,"LOWER",|v|v.to_lowercase()),"TRIM"=>string_one(args,"TRIM",|v|v.trim().to_string()),
+  "TO_NUMBER"=>match args.as_slice(){[Value::Number(v)]=>Ok(Value::Number(*v)),[Value::String(v)]=>v.trim().parse().map(Value::Number).map_err(|_|"TO_NUMBER could not convert the string".into()),_=>
+Err("TO_NUMBER expects a number or numeric string".into())},
+  "TO_STRING"=>match args.as_slice(){[v]=>Ok(Value::String(v.to_string())),_=>
+Err("TO_STRING expects 1 argument".into())},
+  "TO_BOOL"=>match args.as_slice(){[Value::Boolean(v)]=>Ok(Value::Boolean(*v)),[Value::Number(v)]=>Ok(Value::Boolean(*v!=0.0)),[Value::String(v)]=>match v.trim().to_ascii_lowercase().as_str(){"true"|"yes"|"1"=>Ok(Value::Boolean(true)),"false"|"no"|"0"=>Ok(Value::Boolean(false)),_=>
+Err("TO_BOOL could not convert the string".into())},_=>
+Err("TO_BOOL expects a boolean, number, or string".into())},
+  "ABS"=>one_num(args,"ABS",f64::abs),"SQRT"=>one_num(args,"SQRT",f64::sqrt),"SIN"=>one_num(args,"SIN",f64::sin),"COS"=>one_num(args,"COS",f64::cos),
+  "TAN"=>one_num(args,"TAN",f64::tan),"FLOOR"=>one_num(args,"FLOOR",f64::floor),"CEIL"=>one_num(args,"CEIL",f64::ceil),"ROUND"=>one_num(args,"ROUND",f64::round),
+  _=>Err(format!("Web runtime does not support function '{}' yet",n))
+ }
+}
+fn string_one(a:Vec<Value>,n:&str,f:impl FnOnce(String)->String)->Result<Value,String>{match a.as_slice(){[Value::String(v)]=>Ok(Value::String(f(v.clone()))),_=>
+Err(format!("{} expects a string",n))}}
+fn one_num(a:Vec<Value>,n:&str,f:fn(f64)->f64)->Result<Value,String>{match a.as_slice(){[Value::Number(v)]=>Ok(Value::Number(f(*v))),_=>
+Err(format!("{} expects 1 number",n))}}
+
+fn binary(a:Value,op:BinaryOperator,b:Value)->Result<Value,String>{
+ use BinaryOperator::*;
+ match op{
+  Add=>match(a,b){(Value::Number(x),Value::Number(y))=>Ok(Value::Number(x+y)),(Value::String(x),Value::String(y))=>Ok(Value::String(x+&y)),(Value::String(x),y)=>Ok(Value::String(x+&y.to_string())),(x,Value::String(y))=>Ok(Value::String(x.to_string()+&y)),_=>
+Err("Cannot use + with these values".into())},
+  Subtract=>nums(a,b,|x,y|x-y),Multiply=>nums(a,b,|x,y|x*y),
+  Divide=>{if matches!(b,Value::Number(0.0)){return Err("Cannot divide by zero".into())}nums(a,b,|x,y|x/y)},
+  Modulo=>nums(a,b,|x,y|x%y),Equal=>Ok(Value::Boolean(a==b)),NotEqual=>Ok(Value::Boolean(a!=b)),
+  Greater=>cmp(a,b,|x,y|x>y),GreaterEqual=>cmp(a,b,|x,y|x>=y),Less=>cmp(a,b,|x,y|x<y),LessEqual=>cmp(a,b,|x,y|x<=y)
+ }
+}
+fn nums(a:Value,b:Value,f:impl FnOnce(f64,f64)->f64)->Result<Value,String>{match(a,b){(Value::Number(x),Value::Number(y))=>Ok(Value::Number(f(x,y))),_=>
+Err("This operator requires numbers".into())}}
+fn cmp(a:Value,b:Value,f:impl FnOnce(f64,f64)->bool)->Result<Value,String>{match(a,b){(Value::Number(x),Value::Number(y))=>Ok(Value::Boolean(f(x,y))),_=>
+Err("Comparison requires numbers".into())}}
