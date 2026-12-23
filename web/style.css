@@ -277,3 +277,21 @@ body.motion-ready{
 .saral-block .block-grip{color:#c4bfff;font-size:12px}.block-icon{font-size:17px}.block-content{flex:1;min-width:0}.block-content b{display:block;font-size:12px}.block-fields{display:flex;gap:5px;align-items:center;flex-wrap:wrap;margin-top:5px}.block-fields input,.block-fields select{min-width:58px;max-width:170px;background:rgba(5,7,25,.62);border:1px solid rgba(255,255,255,.18);color:#fff;border-radius:7px;padding:4px 6px;font:11px system-ui}.block-fields input[type="number"]{width:58px}.block-delete{border:0;background:rgba(0,0,0,.2);border-radius:7px;color:#fff;width:25px;height:25px;font-size:17px}.dragging{opacity:.45}
 @keyframes blockIn{from{opacity:0;transform:translateY(8px) scale(.98)}to{opacity:1;transform:none}}
 @media(max-width:720px){.block-layout{grid-template-columns:1fr}.block-palette{border-right:0;border-bottom:1px solid rgba(255,255,255,.09);display:grid;grid-template-columns:1fr 1fr;gap:4px}.block-group{margin:0}.palette-block{font-size:10px}.block-toolbar small{display:none}}
+
+
+/* SARAL Debugger */
+.editor-head>div{display:flex;gap:6px;flex-wrap:wrap}
+.debugger-panel{margin-top:10px;border-top:1px solid rgba(255,255,255,.1);background:rgba(7,10,30,.58);backdrop-filter:blur(18px);border-radius:14px;overflow:hidden}
+.debugger-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 14px;background:rgba(118,83,255,.12);border-bottom:1px solid rgba(255,255,255,.08)}
+.debugger-head b{display:block;font-size:14px}.debugger-head small{display:block;color:#aaa7c7;margin-top:2px}.debugger-controls{display:flex;gap:5px;flex-wrap:wrap}
+.debugger-controls button{border:1px solid rgba(255,255,255,.13);background:rgba(255,255,255,.07);color:#fff;border-radius:8px;padding:6px 9px;font-weight:800;cursor:pointer}
+.debugger-controls button:hover{background:rgba(118,83,255,.28);transform:translateY(-1px)}
+.debugger-grid{display:grid;grid-template-columns:1fr 1fr 1fr;gap:1px;background:rgba(255,255,255,.07)}
+.debugger-grid section{min-height:110px;padding:10px;background:rgba(8,12,32,.72)}
+.debug-title{font-size:10px;font-weight:900;text-transform:uppercase;letter-spacing:.08em;color:#aaa7c7;margin-bottom:7px}
+.debug-list{display:flex;flex-direction:column;gap:4px;max-height:150px;overflow:auto}
+.debug-row{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 8px;border-radius:7px;background:rgba(255,255,255,.045);font-size:11px}
+.debug-row span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.debug-row small{color:#8e89a5}.breakpoint-row{border:0;color:#ff7e9c;text-align:left;cursor:pointer}.debug-empty{font-size:11px;color:#77738e;padding:8px}
+.debug-console{padding:10px;border-top:1px solid rgba(255,255,255,.07)}.debug-console pre{margin:0;max-height:100px;overflow:auto;font:11px/1.5 ui-monospace,monospace;color:#d8d4ef}
+.editor{position:relative}.debug-line{display:block;width:100%;height:20px;border:0;background:transparent;color:#77738e;text-align:right;padding:0 8px 0 2px;font:11px/20px ui-monospace,monospace;cursor:pointer}.debug-line:hover{background:rgba(118,83,255,.15)}.debug-line.has-breakpoint{color:#ff668e;font-weight:900}.debug-line.current-line{background:rgba(255,207,90,.18);color:#ffcf5a}
+@media(max-width:800px){.debugger-grid{grid-template-columns:1fr}.debugger-head{align-items:flex-start;flex-direction:column}}
