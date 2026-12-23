@@ -80,6 +80,22 @@ SARAL 1.0.0 is an architectural and implementation milestone. The source tree an
 
 Native Rust compilation still requires a machine with `rustc` and `cargo` installed.
 
+
+## Downloads
+
+### Linux
+
+- [Download SARAL Linux executable](https://github.com/ps3ud0h4ck3r/SARAL/releases/download/main/saral)
+- [Download SARAL Studio Linux executable](https://github.com/ps3ud0h4ck3r/SARAL/releases/download/main/saral-studio)
+- [Download Linux .deb package](https://github.com/ps3ud0h4ck3r/SARAL/releases/download/main/saral-1.0.0-amd64.deb)
+- [Download Linux portable package](https://github.com/ps3ud0h4ck3r/SARAL/releases/download/main/saral-1.0.0-linux-x86_64.tar.gz)
+
+### Windows
+
+- [Download SARAL Windows executable](https://github.com/ps3ud0h4ck3r/SARAL/releases/download/v1.0.0-windows/saral.exe)
+- [Download SARAL Studio Windows executable](https://github.com/ps3ud0h4ck3r/SARAL/releases/download/v1.0.0-windows/saral-studio.exe)
+- [View all SARAL releases](https://github.com/ps3ud0h4ck3r/SARAL/releases)
+
 ## License
 
 MIT
