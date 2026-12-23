@@ -71,9 +71,23 @@
         </section>
 
         <section class="card editor-card">
-          <div class="editor-head"><span>main.srl</span><span id="status">Ready</span><div><button id="checkBtn">Check</button><button id="compileBtn">Build</button><button id="runBtn">Run</button></div></div>
+          <div class="editor-head"><span>main.srl</span><span id="status">Ready</span><div><button id="debugBtn">🐞 Debug</button><button id="checkBtn">Check</button><button id="compileBtn">Build</button><button id="runBtn">Run</button></div></div>
           <div class="editor"><div id="lines"></div><textarea id="code" spellcheck="false" aria-label="SARAL code"></textarea></div>
           <div class="output"><div class="output-head">Console <button id="clearBtn">Clear</button></div><pre id="output">SARAL compiler loading...</pre></div>
+          <div class="debugger-panel" id="debuggerPanel" hidden>
+            <div class="debugger-head">
+              <div><b>🐞 SARAL Debugger</b><small id="debugLocation">Ready to debug</small></div>
+              <div class="debugger-controls">
+                <button id="debugStart">▶ Start</button><button id="debugStep">⏭ Step</button><button id="debugContinue">▶ Continue</button><button id="debugStop">■ Stop</button>
+              </div>
+            </div>
+            <div class="debugger-grid">
+              <section><div class="debug-title">Breakpoints</div><div id="breakpointList" class="debug-list"></div></section>
+              <section><div class="debug-title">Variables</div><div id="debugVariables" class="debug-list"></div></section>
+              <section><div class="debug-title">Call Stack</div><div id="debugStack" class="debug-list"></div></section>
+            </div>
+            <div class="debug-console"><div class="debug-title">Debug Console</div><pre id="debugConsole"></pre></div>
+          </div>
         </section>
       </div>
     </section>
