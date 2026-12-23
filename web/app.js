@@ -663,15 +663,17 @@ function escapeHtml(value) {
 
 function sourceToBlocks(source) {
   const blocks = [];
-  const lines = source.split(/\r?\n/).map(x => x.trim()).filter(Boolean);
-  for (const line of lines) {
+  const lines = source.split(/\r?\n/);
+  for (const raw of lines) {
+    const line = raw.trim();
+    const indent = raw.match(/^\s*/)?.[0].length || 0;
     let m;
     if (/^WHEN START:?$/i.test(line)) blocks.push({type:"start"});
     else if ((m=line.match(/^WHEN\s+(.+?)\s+TOUCHES\s+(.+?):?$/i))) blocks.push({type:"touch",player:m[1],object:m[2]});
-    else if ((m=line.match(/^SCORE\s+SCORE\s*\+\s*(-?\d+(?:\.\d+)?)$/i))) blocks.push({type:"score",amount:m[1]});
-    else if ((m=line.match(/^POSITION\s+(\w+)\s+AT\s+(-?\d+)\s+(-?\d+)$/i))) blocks.push({type:"move",object:m[1],x:m[2],y:m[3]});
-    else if ((m=line.match(/^SHOW\s+"([\s\S]*)"$/i))) blocks.push({type:"show",message:m[1]});
-    else if ((m=line.match(/^IF\s+(.+?):$/i))) blocks.push({type:"if",condition:m[1]});
+    else if (indent >= 8 && (m=line.match(/^SCORE\s+SCORE\s*\+\s*(-?\d+(?:\.\d+)?)$/i))) blocks.push({type:"score",amount:m[1]});
+    else if (indent >= 8 && (m=line.match(/^POSITION\s+(\w+)\s+AT\s+(-?\d+)\s+(-?\d+)$/i))) blocks.push({type:"move",object:m[1],x:m[2],y:m[3]});
+    else if (indent >= 8 && (m=line.match(/^SHOW\s+"([\s\S]*)"$/i))) blocks.push({type:"show",message:m[1]});
+    else if (indent >= 8 && (m=line.match(/^IF\s+(.+?):$/i))) blocks.push({type:"if",condition:m[1]});
   }
   if (!blocks.length) blocks.push({type:"start"});
   return blocks;
