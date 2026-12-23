@@ -148,7 +148,7 @@ Err("Cannot use + with these values".into())},
   Subtract=>nums(a,b,|x,y|x-y),Multiply=>nums(a,b,|x,y|x*y),
   Divide=>{if matches!(b,Value::Number(0.0)){return Err("Cannot divide by zero".into())}nums(a,b,|x,y|x/y)},
   Modulo=>nums(a,b,|x,y|x%y),Equal=>Ok(Value::Boolean(a==b)),NotEqual=>Ok(Value::Boolean(a!=b)),
-  Greater=>cmp(a,b,|x,y|x>y),GreaterEqual=>cmp(a,b,|x,y|x>=y),Less=>cmp(a,b,|x,y|x<y),LessEqual=>cmp(a,b,|x,y|x<=y)
+  Greater=>cmp(a,b,|x,y|x>y),GreaterEqual=>cmp(a,b,|x,y|x>=y),Less=>cmp(a,b,|x,y|x<y),LessEqual=>cmp(a,b,|x,y|x<=y),Power=>nums(a,b,|x,y|x.powf(y))
  }
 }
 fn nums(a:Value,b:Value,f:impl FnOnce(f64,f64)->f64)->Result<Value,String>{match(a,b){(Value::Number(x),Value::Number(y))=>Ok(Value::Number(f(x,y))),_=>
