@@ -47,6 +47,12 @@ jobs:
           grep -q "run_source" web/pkg/saral.js
           grep -q "check_source" web/pkg/saral.js
 
+      - name: Upload Web Studio build
+        uses: actions/upload-artifact@v4
+        with:
+          name: saral-web-studio-wasm
+          path: web
+
       - name: Configure Pages
         id: pages
         continue-on-error: true
