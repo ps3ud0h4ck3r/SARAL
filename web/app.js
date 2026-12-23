@@ -51,7 +51,142 @@ let touchKeys = new Set();
 let lastSource = "";
 let audio = new Map();
 
+
+let debuggerState = {
+  active: false,
+  line: 0,
+  breakpoints: new Set(),
+  executable: [],
+  lastRunOutput: ""
+};
+
+function executableLines(source) {
+  return source.split(/\r?\n/).map((line,i)=>({line,i,text:line.trim()}))
+    .filter(x=>x.text && !x.text.startsWith("//") && !x.text.startsWith("#"));
+}
+
+function debugFunctions(source) {
+  return source.split(/\r?\n/).map((text,i)=>({text:text.trim(),line:i+1}))
+    .filter(x=>/^FUNCTION\s+/i.test(x.text) || /^WHEN\s+/i.test(x.text));
+}
+
+function debugVariables(source, upto) {
+  const vars = new Map();
+  const lines = source.split(/\r?\n/);
+  for(let i=0;i<=upto && i<lines.length;i++){
+    const raw=lines[i], t=raw.trim();
+    if(!t || t.startsWith("//") || t.startsWith("#")) continue;
+    const m=t.match(/^([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.+)$/);
+    if(m) vars.set(m[1],m[2]);
+    const score=t.match(/^SCORE\s+(.+)$/i);
+    if(score) vars.set("SCORE",score[1]);
+  }
+  return [...vars.entries()];
+}
+
+function renderDebugger() {
+  const panel=document.getElementById("debuggerPanel");
+  if(!panel) return;
+  panel.hidden=!debuggerState.active;
+  const source=code.value;
+  const list=debuggerState.executable;
+  const current=list.findIndex(x=>x.i===debuggerState.line);
+  document.getElementById("debugLocation").textContent=
+    debuggerState.active ? "Line "+(debuggerState.line+1)+" of "+source.split(/\r?\n/).length : "Ready to debug";
+  const bp=[...debuggerState.breakpoints].sort((x,y)=>x-y);
+  document.getElementById("breakpointList").innerHTML=bp.length
+    ? bp.map(n=>'<button class="debug-row breakpoint-row" data-debug-line="'+n+'">● Line '+(n+1)+'</button>').join("")
+    : '<div class="debug-empty">Click a line number to add a breakpoint.</div>';
+  document.getElementById("debugVariables").innerHTML=debugVariables(source,debuggerState.line).map(([k,v])=>'<div class="debug-row"><b>'+escapeHtml(k)+'</b><span>'+escapeHtml(v)+'</span></div>').join("") || '<div class="debug-empty">No variables yet.</div>';
+  const funcs=debugFunctions(source).filter(x=>x.line-1<=debuggerState.line);
+  document.getElementById("debugStack").innerHTML=(funcs.length?funcs.slice(-8).reverse():[{line:1,text:"main"}]).map(x=>'<div class="debug-row"><span>'+escapeHtml(x.text||"main")+'</span><small>line '+x.line+'</small></div>').join("");
+  document.getElementById("debugConsole").textContent=debuggerState.lastRunOutput || "Debugger ready.";
+  document.querySelectorAll("#breakpointList [data-debug-line]").forEach(b=>b.onclick=()=>{
+    debuggerState.breakpoints.delete(Number(b.dataset.debugLine)); renderDebugger(); renderDebugGutter();
+  });
+  renderDebugGutter();
+}
+
+function renderDebugGutter() {
+  const source=code.value.split(/\r?\n/);
+  lines.innerHTML=source.map((_,i)=>{
+    const bp=debuggerState.breakpoints.has(i);
+    const current=debuggerState.active && debuggerState.line===i;
+    return '<button type="button" class="debug-line '+(bp?"has-breakpoint ":"")+(current?"current-line":"")+'" data-debug-line="'+i+'" aria-label="Line '+(i+1)+' breakpoint">'+(bp?"● ":"")+(i+1)+'</button>';
+  }).join("");
+  lines.querySelectorAll(".debug-line").forEach(b=>b.onclick=()=>{
+    const n=Number(b.dataset.debugLine);
+    debuggerState.breakpoints.has(n)?debuggerState.breakpoints.delete(n):debuggerState.breakpoints.add(n);
+    renderDebugGutter(); renderDebugger();
+  });
+}
+
+function debugStart() {
+  debuggerState.active=true;
+  debuggerState.executable=executableLines(code.value);
+  debuggerState.line=debuggerState.executable[0]?.i || 0;
+  debuggerState.lastRunOutput="";
+  setStatus("Debugger paused");
+  renderDebugger();
+}
+
+function debugStop() {
+  debuggerState.active=false;
+  debuggerState.line=0;
+  debuggerState.lastRunOutput="";
+  renderDebugger();
+  lineNumbers();
+  setStatus("Debugger stopped");
+}
+
+function debugStep() {
+  if(!debuggerState.active) debugStart();
+  const idx=debuggerState.executable.findIndex(x=>x.i===debuggerState.line);
+  const next=debuggerState.executable[idx+1];
+  if(!next){
+    const ok=execute(code.value);
+    debuggerState.lastRunOutput=out.textContent;
+    setStatus(ok?"Debugger finished":"Debugger runtime error");
+    renderDebugger();
+    return;
+  }
+  debuggerState.line=next.i;
+  const current=debuggerState.executable.find(x=>x.i===debuggerState.line);
+  debuggerState.lastRunOutput="Paused before line "+(debuggerState.line+1)+": "+(current?.text||"");
+  setStatus("Paused at line "+(debuggerState.line+1));
+  renderDebugger();
+}
+
+function debugContinue() {
+  if(!debuggerState.active) debugStart();
+  const next=debuggerState.executable.find(x=>x.i>debuggerState.line && debuggerState.breakpoints.has(x.i));
+  if(next){
+    debuggerState.line=next.i;
+    debuggerState.lastRunOutput="Breakpoint hit at line "+(next.i+1)+": "+next.text;
+    setStatus("Breakpoint at line "+(next.i+1));
+    renderDebugger();
+    return;
+  }
+  const ok=execute(code.value);
+  debuggerState.lastRunOutput=out.textContent;
+  debuggerState.line=debuggerState.executable.at(-1)?.i || debuggerState.line;
+  setStatus(ok?"Program completed":"Runtime error");
+  renderDebugger();
+}
+
+function debugSource() {
+  debuggerState.active=true;
+  debuggerState.executable=executableLines(code.value);
+  if(!debuggerState.executable.length){setStatus("No executable code");return;}
+  debuggerState.line=debuggerState.executable[0].i;
+  document.getElementById("debuggerPanel").hidden=false;
+  setStatus("Debugger ready");
+  renderDebugger();
+  document.getElementById("debuggerPanel").scrollIntoView({behavior:"smooth",block:"nearest"});
+}
+
 function lineNumbers() {
+  if(debuggerState.active){ renderDebugGutter(); return; }
   lines.innerHTML = code.value.split("\n").map((_, i) => `<span>${i + 1}</span>`).join("");
 }
 
@@ -274,6 +409,7 @@ function compile() {
 
 code.addEventListener("input", () => {
   localStorage.setItem("saral-web-code", code.value);
+  if(debuggerState.active){ debuggerState.executable=executableLines(code.value); }
   lineNumbers();
 });
 
@@ -320,6 +456,12 @@ document.querySelectorAll("[data-example]").forEach(button => {
 });
 
 document.getElementById("compileBtn")?.addEventListener("click", compile);
+document.getElementById("debugBtn")?.addEventListener("click", debugSource);
+document.getElementById("debugStart")?.addEventListener("click", debugStart);
+document.getElementById("debugStep")?.addEventListener("click", debugStep);
+document.getElementById("debugContinue")?.addEventListener("click", debugContinue);
+document.getElementById("debugStop")?.addEventListener("click", debugStop);
+
 
 document.querySelectorAll("[data-key]").forEach(button => {
   const key = button.dataset.key;
