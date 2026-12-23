@@ -1,4 +1,5 @@
 name: SARAL Windows Build
+# Windows release pipeline
 
 on:
   push:
