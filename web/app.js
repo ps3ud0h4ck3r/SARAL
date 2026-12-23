@@ -378,35 +378,41 @@ function buildProjectSource() {
   const star = projectState.things.find(t => t.id === "star") || objects[0];
 
   const lines = [
-    'GAME ' + quote(projectState.name),
-    'BACKGROUND "assets/background.png"'
+    "GAME " + quote(projectState.name) + ":",
+    '    BACKGROUND "assets/background.png"'
   ];
 
   if (player) {
-    lines.push('PLAYER ' + player.id);
-    lines.push('POSITION ' + player.id + ' AT ' + player.x + ' ' + player.y);
+    lines.push("    PLAYER " + player.id);
+    lines.push("    POSITION " + player.id + " AT " + player.x + " " + player.y);
   }
 
   for (const obj of objects) {
-    lines.push('OBJECT ' + obj.id);
-    lines.push('POSITION ' + obj.id + ' AT ' + obj.x + ' ' + obj.y);
+    lines.push("    OBJECT " + obj.id);
+    lines.push("    POSITION " + obj.id + " AT " + obj.x + " " + obj.y);
   }
 
-  lines.push('SCORE ' + projectState.scoreStart);
-  lines.push('WHEN START:');
-  if (player) lines.push('    POSITION ' + player.id + ' AT ' + player.x + ' ' + player.y);
-  lines.push('    SCORE ' + projectState.scoreStart);
+  lines.push("    SCORE " + projectState.scoreStart);
+
+  lines.push("    WHEN START:");
+  if (player) lines.push("        POSITION " + player.id + " AT " + player.x + " " + player.y);
+  lines.push("        SCORE " + projectState.scoreStart);
 
   if (player && star) {
-    lines.push('WHEN ' + player.id + ' TOUCHES ' + star.id + ':');
-    lines.push('    SCORE ' + projectState.touchScore);
-    if (projectState.moveStar) lines.push('    POSITION ' + star.id + ' AT 500 120');
-    if (projectState.playSound) lines.push('    SOUND "assets/collect.wav"');
+    lines.push("    WHEN " + player.id + " TOUCHES " + star.id + ":");
+    lines.push("        SCORE SCORE + " + projectState.touchScore);
+    if (projectState.moveStar) lines.push("        POSITION " + star.id + " AT 500 120");
+    if (projectState.playSound) lines.push('        SOUND "assets/collect.wav"');
+  }
+
+  for (const rule of projectState.extraRules) {
+    const eventName = String(rule.name || "Custom Event").replace(/[^A-Za-z0-9_ ]/g, "").trim() || "Custom Event";
+    lines.push("    WHEN " + quote(eventName) + ":");
+    lines.push("        SHOW " + quote(rule.message || "Show a message"));
   }
 
   return lines.join("\n") + "\n";
 }
-
 function syncProjectToCode({run = false} = {}) {
   const source = buildProjectSource();
   code.value = source;
@@ -660,8 +666,8 @@ document.getElementById("restartBtn").addEventListener("click",()=>{playing=fals
 document.getElementById("restartGameBtn").addEventListener("click",()=>{playing=false;execute(code.value);gameStatus.textContent="Ready";setStatus("Restarted");});
 document.getElementById("codeTab").addEventListener("click",()=>{document.querySelector(".mode-tabs .active")?.classList.remove("active");document.getElementById("codeTab").classList.add("active");document.querySelector(".code-mini").style.display="block";code.focus();});
 document.querySelector(".mode-tabs button:not(#codeTab)").addEventListener("click",e=>{document.getElementById("codeTab").classList.remove("active");e.currentTarget.classList.add("active");document.querySelector(".code-mini").style.display="none";});
-document.getElementById("topnav").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;document.querySelectorAll("#topnav button").forEach(x=>x.classList.remove("active"));b.classList.add("active");notice(b.dataset.tab+" opened");});
-document.getElementById("rail").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;document.querySelectorAll("#rail button").forEach(x=>x.classList.remove("active"));b.classList.add("active");notice(b.dataset.rail+" selected");});
+document.getElementById("topnav").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;document.querySelectorAll("#topnav button").forEach(x=>x.classList.remove("active"));b.classList.add("active");openWorkspacePanel(b.dataset.tab);});
+document.getElementById("rail").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;document.querySelectorAll("#rail button").forEach(x=>x.classList.remove("active"));b.classList.add("active");openWorkspacePanel(b.dataset.rail);});
 document.getElementById("challengeBtn")?.addEventListener("click",()=>openWorkspacePanel("Challenges"));
 wireStudioControls();
 applyLevel(Number(localStorage.getItem("saral-class")||7));
