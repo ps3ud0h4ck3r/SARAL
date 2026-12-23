@@ -3,7 +3,7 @@ name: SARAL Windows Build
 
 on:
   push:
-    branches: [main]
+    branches: [main, v1.0.0-windows]
     tags:
       - "v*"
   workflow_dispatch:
@@ -80,7 +80,7 @@ jobs:
           path: release-windows/*
 
       - name: Publish Windows GitHub release
-        if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')
+        if: github.ref == 'refs/heads/v1.0.0-windows' || github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v1.0.0-windows
