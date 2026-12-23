@@ -798,22 +798,23 @@ function initMotionSystem() {
   });
 
   const title = document.getElementById("projectTitle");
-  if (title && !title.dataset.kinetic) {
-    title.dataset.kinetic = "1";
-    const textNode = title.childNodes[0];
-    if (textNode) {
-      const text = textNode.textContent.trim();
-      textNode.textContent = "";
-      const frag = document.createDocumentFragment();
-      [...text].forEach((char, i) => {
-        const span = document.createElement("span");
-        span.className = "kinetic-char";
-        span.textContent = char === " " ? "\\u00a0" : char;
-        span.style.setProperty("--char-index", i);
-        frag.appendChild(span);
-      });
-      title.insertBefore(frag, title.firstChild);
-    }
+  if (title) {
+    const button = title.querySelector("#renameBtn");
+    const text = title.dataset.kineticText || title.textContent.replace("✎", "").trim() || "SARAL";
+    title.dataset.kineticText = text;
+    title.querySelectorAll(".kinetic-char").forEach(n => n.remove());
+    [...title.childNodes].forEach(n => {
+      if (n !== button) n.remove();
+    });
+    const frag = document.createDocumentFragment();
+    [...text].forEach((char, i) => {
+      const span = document.createElement("span");
+      span.className = "kinetic-char";
+      span.textContent = char === " " ? "\\u00a0" : char;
+      span.style.setProperty("--char-index", i);
+      frag.appendChild(span);
+    });
+    title.insertBefore(frag, button || null);
   }
 
   if (hero && !hero.dataset.liquid) {
