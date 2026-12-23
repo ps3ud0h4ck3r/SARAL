@@ -120,7 +120,13 @@ mod tests {
     fn workspace_rejects_escape_paths() {
         let runtime = Runtime::new(RuntimeConfig::default());
         assert!(runtime.workspace_path("../outside.txt").is_err());
-        assert!(runtime.workspace_path("/tmp/outside.txt").is_err());
+
+        let absolute_outside = if cfg!(windows) {
+            PathBuf::from("C:\\outside.txt")
+        } else {
+            PathBuf::from("/tmp/outside.txt")
+        };
+        assert!(runtime.workspace_path(absolute_outside).is_err());
     }
 
     #[test]
