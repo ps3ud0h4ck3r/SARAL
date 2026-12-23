@@ -644,7 +644,7 @@ function openWorkspacePanel(title) {
   const actions = {
     "My Game": {title:"My Game", body:'<p>Your live game is backed by the real project model.</p><button class="btn play" id="sceneOpenBtn">Open Scene Editor</button> <button class="btn light" id="playPanelBtn">Play</button>'},
     "Things": {title:"Things", body:'<p>Add, duplicate, edit and position real game objects.</p><button class="btn play" id="addThingPanelBtn">＋ Add Thing</button> <button class="btn light" id="sceneOpenBtn">Open Scene</button>'},
-    "Scenes": {title:"Scenes", body:sceneEditorHtml()},
+    "Scenes": {title:"Scenes", body:'<p>Arrange objects visually on the scene canvas.</p><button class="btn play" id="sceneOpenBtn">Open Scene Editor</button> <button class="btn light" id="sceneResetQuickBtn">Reset Positions</button>'},
     "Sounds": {title:"Sounds", body:'<p>Toggle the collectible sound in the game rule and persist the choice.</p><button class="btn play" id="soundPanelBtn">Toggle Collect Sound</button>'},
     "Looks": {title:"Looks", body:'<p>Change the visual identity of the selected object.</p><label>Object<select id="lookThingSelect">'+projectState.things.map(t=>'<option value="'+t.id+'">'+t.label+'</option>').join("")+'</select></label><label>Icon<input id="lookIcon" value="✨"></label><button class="btn play" id="saveLookBtn">Apply Look</button>'},
     "Guide": {title:"Guide", body:'<p>SARAL projects are built from objects, events, actions and source. Try changing an object in Things, then inspect the generated code.</p><button class="btn play" id="guideSceneBtn">Open Scene Editor</button>'},
@@ -692,7 +692,7 @@ function openWorkspacePanel(title) {
   const item=actions[title] || {title,body:'<p>This workspace capability is available at Class '+level+'.</p>'};
   openModal(item.title,item.body);
   setTimeout(() => {
-    document.getElementById("sceneOpenBtn")?.addEventListener("click",openSceneEditor);
+    document.getElementById("sceneOpenBtn")?.addEventListener("click",openSceneEditor);\n    document.getElementById("sceneResetQuickBtn")?.addEventListener("click",()=>{projectState.things.forEach(t=>{if(t.id==="player"){t.x=120;t.y=220;}else if(t.id==="star"){t.x=420;t.y=180;}else if(t.id==="coin"){t.x=560;t.y=260;}else if(t.id==="ground"){t.x=120;t.y=360;}});renderThings();syncProjectToCode({run:true});closeModal();});
     document.getElementById("guideSceneBtn")?.addEventListener("click",openSceneEditor);
     document.getElementById("addThingPanelBtn")?.addEventListener("click",()=>{closeModal();addThing();});
     document.getElementById("createThingBtn")?.addEventListener("click",()=>{closeModal();addThing();});
