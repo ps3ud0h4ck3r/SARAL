@@ -1,0 +1,90 @@
+name: SARAL Windows Build
+
+on:
+  push:
+    branches: [main]
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          toolchain: stable-x86_64-pc-windows-msvc
+          target: x86_64-pc-windows-msvc
+          components: rustfmt
+
+      - name: Format check
+        shell: pwsh
+        run: |
+          cargo fmt --all -- --check
+
+      - name: Release build
+        shell: pwsh
+        run: |
+          cargo build --release --bins --target x86_64-pc-windows-msvc
+
+      - name: Full tests
+        shell: pwsh
+        run: |
+          cargo test --all-targets --target x86_64-pc-windows-msvc
+
+      - name: Compiler smoke test
+        shell: pwsh
+        run: |
+          Set-Content -Path "$env:TEMP\hello.srl" -Value 'SHOW "Hello, SARAL Windows 1.0!"'
+          .\target\x86_64-pc-windows-msvc\release\saral.exe run "$env:TEMP\hello.srl"
+          .\target\x86_64-pc-windows-msvc\release\saral.exe check "$env:TEMP\hello.srl"
+
+      - name: Studio smoke test
+        shell: pwsh
+        run: |
+          .\target\x86_64-pc-windows-msvc\release\saral-studio.exe --smoke "$env:TEMP\saral-release-studio"
+
+      - name: Verify Windows executables
+        shell: pwsh
+        run: |
+          $saral = "target\x86_64-pc-windows-msvc\release\saral.exe"
+          $studio = "target\x86_64-pc-windows-msvc\release\saral-studio.exe"
+          if (!(Test-Path $saral)) { throw "saral.exe was not produced" }
+          if (!(Test-Path $studio)) { throw "saral-studio.exe was not produced" }
+          Get-Item $saral, $studio | Select-Object Name, Length, FullName
+
+      - name: Prepare Windows bundle
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path release-windows | Out-Null
+          Copy-Item target\x86_64-pc-windows-msvc\release\saral.exe release-windows\
+          Copy-Item target\x86_64-pc-windows-msvc\release\saral-studio.exe release-windows\
+          Copy-Item README.md release-windows\
+          Copy-Item RELEASE.md release-windows\
+          Get-FileHash release-windows\* -Algorithm SHA256 | Format-Table -AutoSize
+          Get-FileHash release-windows\* -Algorithm SHA256 | ForEach-Object { "$($_.Hash)  $($_.Path | Split-Path -Leaf)" } | Set-Content release-windows\SHA256SUMS
+
+      - name: Upload Windows artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: saral-windows-x86_64-1.0.0
+          path: release-windows/*
+
+      - name: Publish Windows GitHub release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.ref_name }}
+          name: SARAL Windows ${{ github.ref_name }}
+          generate_release_notes: true
+          files: |
+            release-windows/saral.exe
+            release-windows/saral-studio.exe
+            release-windows/SHA256SUMS
