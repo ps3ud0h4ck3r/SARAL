@@ -4,6 +4,7 @@ pub mod diagnostics;
 pub mod ir;
 pub mod lexer;
 pub mod lower;
+pub mod parser;
 
 #[cfg(not(target_arch = "wasm32"))]
 pub mod debugger;
