@@ -110,9 +110,19 @@ fn execute(program: &bytecode::Program, pressed_keys: &std::collections::HashSet
             InstructionCode::Position{name,x,y}=>{vm.output.push_str(&format!("@POSITION|{}|{}|{}\n",name,vm.resolve(x)?,vm.resolve(y)?));pc+=1;}
             InstructionCode::Move{name,x,y}=>{vm.output.push_str(&format!("@MOVE|{}|{}|{}\n",name,vm.resolve(x)?,vm.resolve(y)?));pc+=1;}
             InstructionCode::Velocity{name,x,y}=>{vm.output.push_str(&format!("@VELOCITY|{}|{}|{}\n",name,vm.resolve(x)?,vm.resolve(y)?));pc+=1;}
-            InstructionCode::Wait(_)|InstructionCode::Boundary{..}|InstructionCode::GameOver|InstructionCode::Restart|
-            InstructionCode::Sprite{..}|InstructionCode::Background{..}|InstructionCode::Sound{..}|InstructionCode::Music{..}|
-            InstructionCode::StopMusic|InstructionCode::SceneStart{..}|InstructionCode::EventHandler{..}|InstructionCode::Emit(_)|
+            InstructionCode::Wait(_)=>{pc+=1;}
+            InstructionCode::Boundary{name,min_x,max_x,min_y,max_y}=>{vm.output.push_str(&format!("@BOUNDARY|{}|{}|{}|{}|{}\\n",name,vm.resolve(min_x)?,vm.resolve(max_x)?,vm.resolve(min_y)?,vm.resolve(max_y)?));pc+=1;}
+            InstructionCode::GameOver=>{vm.output.push_str("@GAME_OVER\\n");pc+=1;}
+            InstructionCode::Restart=>{vm.output.push_str("@RESTART\\n");pc+=1;}
+            
+            InstructionCode::Sprite{name,path}=>{vm.output.push_str(&format!("@SPRITE|{}|{}\\n",name,vm.resolve(path)?));pc+=1;}
+            InstructionCode::Background{path}=>{vm.output.push_str(&format!("@BACKGROUND|{}\\n",vm.resolve(path)?));pc+=1;}
+            InstructionCode::Sound{path}=>{vm.output.push_str(&format!("@SOUND|{}\\n",vm.resolve(path)?));pc+=1;}
+            InstructionCode::Music{path}=>{vm.output.push_str(&format!("@MUSIC|{}\\n",vm.resolve(path)?));pc+=1;}
+            
+            InstructionCode::StopMusic=>{vm.output.push_str("@STOP_MUSIC\\n");pc+=1;}
+            InstructionCode::SceneStart{name}=>{vm.output.push_str(&format!("@SCENE|{}\\n",name));pc+=1;}
+            InstructionCode::EventHandler{..}|InstructionCode::Emit(_)|
             InstructionCode::EventReturn|InstructionCode::QuizStart{..}|InstructionCode::QuizQuestion{..}|InstructionCode::QuizOptions{..}|
             InstructionCode::QuizAnswer{..}|InstructionCode::QuizScore{..}|InstructionCode::QuizTimer{..}|InstructionCode::QuizRandomize|
             InstructionCode::Flashcard{..}|InstructionCode::LessonStart{..}|InstructionCode::BotStart{..}|InstructionCode::UserSaysHandler{..}|
