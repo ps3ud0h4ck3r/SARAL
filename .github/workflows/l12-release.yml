@@ -1,0 +1,78 @@
+name: SARAL Linux 1.0 Release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt
+      - name: Install release dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y xvfb dpkg-dev
+      - name: Format
+        run: cargo fmt --all -- --check
+      - name: Release build
+        run: cargo build --release --bins
+      - name: Full tests
+        run: cargo test --all-targets
+      - name: Compiler smoke test
+        shell: bash
+        run: |
+          set -euo pipefail
+          printf 'SHOW "Hello, SARAL Linux 1.0!"\n' > /tmp/hello.srl
+          ./target/release/saral run /tmp/hello.srl | tee /tmp/saral-output.txt
+          grep -q 'Hello, SARAL Linux 1.0!' /tmp/saral-output.txt
+          ./target/release/saral check /tmp/hello.srl
+      - name: Studio smoke test
+        run: xvfb-run -a ./target/release/saral-studio --smoke /tmp/saral-release-studio
+      - name: Build packages
+        run: bash packaging/build-linux.sh
+      - name: Verify packages
+        run: bash packaging/test-package.sh
+      - name: Verify binaries
+        run: |
+          file target/release/saral
+          file target/release/saral-studio
+          test -x target/release/saral
+          test -x target/release/saral-studio
+      - name: Prepare release bundle
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p release
+          cp target/release/saral release/
+          cp target/release/saral-studio release/
+          cp README.md RELEASE.md release/
+          cp dist/*.tar.gz dist/*.deb release/
+          sha256sum release/* > release/SHA256SUMS
+      - name: Upload workflow artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: saral-linux-1.0.0
+          path: release/*
+      - name: Publish GitHub release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.ref_name }}
+          name: SARAL Linux ${{ github.ref_name }}
+          generate_release_notes: true
+          files: |
+            release/saral
+            release/saral-studio
+            release/*.tar.gz
+            release/*.deb
+            release/SHA256SUMS
