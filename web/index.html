@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SARAL Web Studio</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <div class="brand"><span class="logo">S</span><div><strong>SARAL</strong><small>Web Studio</small></div></div>
+  <div class="actions">
+    <button id="newBtn">New</button><button id="checkBtn">Check</button><button class="primary" id="runBtn">▶ Run</button>
+  </div>
+</header>
+<main>
+  <aside>
+    <div class="side-title">PROJECT</div>
+    <button class="file active">main.srl</button>
+    <div class="side-title">LEARN</div>
+    <div class="hint">Write SARAL, press Run, and see the result instantly.</div>
+    <div class="examples">
+      <button data-example="hello">Hello</button>
+      <button data-example="math">Math</button>
+      <button data-example="loop">Loop</button>
+      <button data-example="game">Mini Game</button>
+    </div>
+  </aside>
+  <section class="workspace">
+    <div class="editor-wrap">
+      <div class="panel-head"><span>main.srl</span><span id="status">Ready</span></div>
+      <div class="editor">
+        <div id="lines"></div>
+        <textarea id="code" spellcheck="false" aria-label="SARAL code"></textarea>
+      </div>
+    </div>
+    <div class="output-wrap">
+      <div class="panel-head"><span>OUTPUT</span><button id="clearBtn">Clear</button></div>
+      <pre id="output">Welcome to SARAL Web Studio.</pre>
+    </div>
+  </section>
+</main>
+<footer><span>SARAL Web Studio</span><span>Browser playground • .srl</span></footer>
+<script src="app.js"></script>
+</body>
+</html>
