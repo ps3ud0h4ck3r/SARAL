@@ -12,7 +12,7 @@
     <div class="brand"><div class="brand-mark">&lt;/&gt;</div><div><strong>SARAL</strong><span>Studio</span></div></div>
     <button class="level-pill" id="levelBtn">✦ Class 7 • Builder</button>
     <nav class="topnav" id="topnav"></nav>
-    <div class="top-actions"><button class="icon-btn">⌕</button><button class="icon-btn">♧</button><button class="avatar">A</button><span>Hi, Aarav</span><button class="chev">⌄</button></div>
+    <div class="top-actions"><button class="icon-btn" id="searchBtn">⌕</button><button class="icon-btn" id="shareBtn">♧</button><button class="avatar" id="avatarBtn">A</button><span>Hi, Aarav</span><button class="chev" id="profileBtn">⌄</button></div>
   </header>
 
   <div class="level-strip" id="levelStrip">
@@ -23,42 +23,43 @@
     <aside class="rail" id="rail"></aside>
     <section class="content">
       <div class="project-head">
-        <div><div class="crumb">PROJECT / STAR CATCHER</div><h1 id="projectTitle">Star Catcher <span>✎</span></h1><p id="projectSub">A fun game where you collect stars and learn how events work.</p></div>
-        <div class="project-actions"><button class="btn ghost">↗</button><button class="btn stop" id="stopBtn">■ Stop</button><button class="btn play" id="playBtn2">▶ Play</button><button class="btn light" id="restartBtn">↻ Restart</button></div>
+        <div><div class="crumb">PROJECT / <span id="projectName">STAR CATCHER</span></div><h1 id="projectTitle">Star Catcher <button class="title-edit" id="renameBtn" aria-label="Rename project">✎</button></h1><p id="projectSub">Build a game, learn events, and turn ideas into working programs.</p></div>
+        <div class="project-actions"><button class="btn ghost" id="projectMenuBtn">↗</button><button class="btn stop" id="stopBtn">■ Stop</button><button class="btn play" id="playBtn2">▶ Play</button><button class="btn light" id="restartBtn">↻ Restart</button></div>
       </div>
 
       <div class="dashboard" id="dashboard">
         <section class="card things-card" id="thingsCard">
-          <div class="card-title"><span>🎮 <b id="thingsTitle">My Things</b> <small id="thingsSmall">(Game Objects)</small></span><button class="add">＋ Add</button></div>
-          <div class="thing selected"><span class="thing-icon">🐱</span><div><b>Cat</b><small>Player</small></div><span>•••</span></div>
-          <div class="thing"><span class="thing-icon">⭐</span><div><b>Star</b><small>Collectible</small></div><span>•••</span></div>
-          <div class="thing"><span class="thing-icon">🪙</span><div><b>Coin</b><small>Points</small></div><span>•••</span></div>
-          <div class="thing"><span class="thing-icon">🌳</span><div><b>Ground</b><small>Platform</small></div><span>•••</span></div>
+          <div class="card-title"><span>🎮 <b id="thingsTitle">My Things</b> <small id="thingsSmall">(Game Objects)</small></span><button class="add" id="addThingBtn">＋ Add</button></div>
+          <div class="thing selected" data-thing="player" data-role="Player"><span class="thing-icon">🐱</span><div><b>Cat</b><small>Player</small></div><button class="thing-more" aria-label="Cat options">•••</button></div>
+          <div class="thing" data-thing="star" data-role="Collectible"><span class="thing-icon">⭐</span><div><b>Star</b><small>Collectible</small></div><button class="thing-more" aria-label="Star options">•••</button></div>
+          <div class="thing" data-thing="coin" data-role="Points"><span class="thing-icon">🪙</span><div><b>Coin</b><small>Points</small></div><button class="thing-more" aria-label="Coin options">•••</button></div>
+          <div class="thing" data-thing="ground" data-role="Platform"><span class="thing-icon">🌳</span><div><b>Ground</b><small>Platform</small></div><button class="thing-more" aria-label="Ground options">•••</button></div>
           <div class="character-card"><div class="big-character">👦🏻</div><div class="sparkle">✦</div></div>
         </section>
 
         <section class="card preview-card">
           <div class="preview-top"><span>🎮 My Game</span><span class="status-chip" id="gameStatus">Ready</span></div>
           <div class="game-stage"><canvas id="gameCanvas" width="800" height="450"></canvas><div class="touch-controls"><button data-key="ARROWLEFT">◀</button><button data-key="ARROWUP">▲</button><button data-key="ARROWDOWN">▼</button><button data-key="ARROWRIGHT">▶</button><button data-key="SPACE">SPACE</button></div></div>
-          <div class="game-buttons"><button class="btn play" id="playBtn">▶ Play</button><button class="btn stop" id="stopGameBtn">■ Stop</button><button class="btn light" id="restartGameBtn">↻ Restart</button><button class="btn light">⛶</button></div>
-          <div class="mode-tabs"><button class="active">▦ Blocks</button><button id="codeTab">⌘ SARAL Code</button></div>
-          <div class="code-mini"><pre id="miniCode">when player touches star:
-    score becomes score + 1
-    move star to a new place
-    play sound "collect"</pre></div>
+          <div class="game-buttons"><button class="btn play" id="playBtn">▶ Play</button><button class="btn stop" id="stopGameBtn">■ Stop</button><button class="btn light" id="restartGameBtn">↻ Restart</button><button class="btn light" id="fullscreenBtn">⛶</button></div>
+          <div class="mode-tabs"><button class="active" id="blocksTab">▦ Blocks</button><button id="codeTab">⌘ SARAL Code</button></div>
+          <div class="code-mini"><pre id="miniCode">WHEN START:
+    SCORE 0
+</pre></div>
         </section>
 
         <section class="card rules-card">
-          <div class="card-title"><span>⚡ <b id="rulesTitle">Make It Do</b> <small>(Game Rules)</small></span></div>
-          <div class="rule">
-            <div class="rule-head green">When <span>🚩 Game Starts</span></div>
-            <div class="action">🐱 Put Cat at start</div><div class="action">⭐ Set Score to 0</div>
+          <div class="card-title"><span>⚡ <b id="rulesTitle">Make It Do</b> <small>(Game Rules)</small></span><button class="rule-help" id="ruleHelpBtn">?</button></div>
+          <div id="rulesList">
+            <div class="rule" data-rule="start">
+              <div class="rule-head green">When <span>🚩 Game Starts</span></div>
+              <button class="action action-player" data-action="place-player">🐱 Put Cat at start</button><button class="action" data-action="score-zero">⭐ Set Score to 0</button>
+            </div>
+            <div class="rule" data-rule="touch">
+              <div class="rule-head orange">When <span>🐱 Cat touches ⭐ Star</span></div>
+              <button class="action purple" data-action="score-plus">🏆 Add 1 to Score</button><button class="action blue" data-action="move-star">✦ Move Star to a new place</button><button class="action pink" data-action="sound">🔊 Play sound <b>Collect</b></button>
+            </div>
           </div>
-          <div class="rule">
-            <div class="rule-head orange">When <span>🐱 Cat touches ⭐ Star</span></div>
-            <div class="action purple">🏆 Add 1 to Score</div><div class="action blue">✦ Move Star to a new place</div><div class="action pink">🔊 Play sound <b>Collect</b></div>
-          </div>
-          <button class="another">＋ Add Another Rule</button>
+          <button class="another" id="addRuleBtn">＋ Add Another Rule</button>
         </section>
 
         <section class="card guide-card">
@@ -66,7 +67,7 @@
           <div class="robot">🤖</div>
           <h2 id="guideHeading">Great work! 🎉</h2>
           <p id="guideText">You have added an event. An event tells the game what should happen when something happens.</p>
-          <div class="next">💡 <b>Try This:</b><br><span>Add more stars to make the game harder!</span> →</div>
+          <div class="next" id="challengeBtn">💡 <b>Try This:</b><br><span>Add more stars to make the game harder!</span> →</div>
         </section>
 
         <section class="card editor-card">
@@ -77,7 +78,14 @@
       </div>
     </section>
   </main>
-  <footer><span>SARAL Studio • <b>.srl</b></span><span id="footerText">Browser playground • Real WebAssembly runtime</span></footer>
+  <footer><span>SARAL Studio • <b>.srl</b></span><span id="footerText">Class 7 experience • Real SARAL WebAssembly runtime</span></footer>
+</div>
+
+<div class="modal-backdrop" id="modalBackdrop" hidden>
+  <section class="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+    <div class="modal-head"><h2 id="modalTitle">SARAL</h2><button class="modal-close" id="modalClose">×</button></div>
+    <div id="modalBody"></div>
+  </section>
 </div>
 <script type="module" src="app.js"></script>
 </body>
