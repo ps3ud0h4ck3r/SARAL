@@ -94,3 +94,164 @@ body{
   box-shadow:inset 4px 4px 10px rgba(0,0,0,.28),inset -3px -3px 8px rgba(255,255,255,.035);
   backdrop-filter:blur(12px);
 }
+
+
+/* SARAL motion system: liquid morphing, parallax, scrollytelling, kinetic type, spatial continuity */
+:root{
+  --scroll-progress:0;
+  --motion-ease:cubic-bezier(.2,.8,.2,1);
+}
+body.motion-ready{
+  overflow:hidden;
+}
+.content{
+  scroll-behavior:smooth;
+  perspective:1200px;
+  perspective-origin:50% 30%;
+}
+.content:before{
+  content:"";
+  position:fixed;
+  width:38vw;
+  height:38vw;
+  left:-12vw;
+  top:8vh;
+  border-radius:44% 56% 62% 38% / 42% 38% 62% 58%;
+  background:radial-gradient(circle at 60% 40%,rgba(113,78,255,.2),rgba(40,221,255,.03) 62%,transparent 72%);
+  filter:blur(18px);
+  pointer-events:none;
+  z-index:-1;
+  animation:liquidDrift 12s ease-in-out infinite alternate;
+  transform:translate3d(calc(var(--scroll-progress) * 40px),calc(var(--scroll-progress) * -24px),0);
+}
+.content:after{
+  content:"";
+  position:fixed;
+  width:32vw;
+  height:32vw;
+  right:-10vw;
+  bottom:-8vh;
+  border-radius:60% 40% 35% 65% / 48% 60% 40% 52%;
+  background:radial-gradient(circle at 35% 35%,rgba(31,211,179,.12),transparent 68%);
+  filter:blur(22px);
+  pointer-events:none;
+  z-index:-1;
+  animation:liquidDrift 15s ease-in-out infinite alternate-reverse;
+}
+@keyframes liquidDrift{
+  0%{transform:translate3d(-2%,0,0) scale(1) rotate(0deg);border-radius:44% 56% 62% 38% / 42% 38% 62% 58%}
+  50%{transform:translate3d(5%,4%,0) scale(1.08) rotate(8deg);border-radius:62% 38% 42% 58% / 55% 44% 56% 45%}
+  100%{transform:translate3d(1%,-5%,0) scale(.94) rotate(-7deg);border-radius:35% 65% 58% 42% / 48% 60% 40% 52%}
+}
+.card,.project-head,.project-actions{
+  --parallax-y:0px;
+  transform:translate3d(0,var(--parallax-y),0);
+  transition:transform .35s var(--motion-ease),box-shadow .35s ease;
+}
+.card:before,.btn:before,.add:before,.another:before,.thing:before,.action:before{
+  content:"";
+  position:absolute;
+  inset:0;
+  border-radius:inherit;
+  pointer-events:none;
+  opacity:0;
+  background:radial-gradient(circle at var(--mx,50%) var(--my,50%),rgba(255,255,255,.18),transparent 32%);
+  transition:opacity .25s ease;
+}
+.card:hover:before,.btn:hover:before,.add:hover:before,.another:hover:before,.thing:hover:before,.action:hover:before{
+  opacity:1;
+}
+.card,.btn,.add,.another,.thing,.action{
+  position:relative;
+  overflow:hidden;
+}
+.scroll-revealed{
+  animation:scrollReveal .7s var(--motion-ease) both;
+  animation-delay:calc(var(--reveal-index,0) * 35ms);
+}
+@keyframes scrollReveal{
+  from{opacity:0;transform:translate3d(0,28px,0) scale(.985);filter:blur(5px)}
+  to{opacity:1;transform:translate3d(0,var(--parallax-y),0) scale(1);filter:blur(0)}
+}
+.project-head h1{
+  display:flex;
+  align-items:center;
+  flex-wrap:wrap;
+  gap:0;
+  position:relative;
+  z-index:2;
+}
+.kinetic-char{
+  display:inline-block;
+  transform:translateY(16px) rotateX(-70deg);
+  opacity:0;
+  animation:kineticIn .75s var(--motion-ease) forwards;
+  animation-delay:calc(var(--char-index) * 32ms);
+  transform-origin:50% 100%;
+  text-shadow:0 5px 25px rgba(116,83,255,.28);
+}
+@keyframes kineticIn{
+  0%{opacity:0;transform:translateY(16px) rotateX(-70deg) scale(.8)}
+  65%{opacity:1;transform:translateY(-3px) rotateX(8deg) scale(1.04)}
+  100%{opacity:1;transform:translateY(0) rotateX(0) scale(1)}
+}
+.liquid-blob{
+  position:absolute;
+  width:210px;
+  height:100px;
+  right:7%;
+  top:-24px;
+  border-radius:58% 42% 64% 36% / 52% 38% 62% 48%;
+  background:linear-gradient(135deg,rgba(123,82,255,.18),rgba(42,220,220,.12));
+  filter:blur(1px);
+  opacity:.8;
+  z-index:-1;
+  pointer-events:none;
+  animation:blobMorph 9s ease-in-out infinite;
+}
+@keyframes blobMorph{
+  0%,100%{border-radius:58% 42% 64% 36% / 52% 38% 62% 48%;transform:translate3d(0,0,0) rotate(0deg) scale(1)}
+  33%{border-radius:32% 68% 45% 55% / 60% 42% 58% 40%;transform:translate3d(-12px,6px,0) rotate(7deg) scale(1.08)}
+  66%{border-radius:70% 30% 34% 66% / 40% 62% 38% 60%;transform:translate3d(8px,-4px,0) rotate(-5deg) scale(.92)}
+}
+.spatial-enter{
+  animation:spatialEnter .45s var(--motion-ease) both;
+}
+.spatial-exit{
+  animation:spatialExit .18s ease both;
+}
+@keyframes spatialEnter{
+  from{opacity:0;transform:translate3d(0,28px,-80px) scale(.94) rotateX(4deg)}
+  to{opacity:1;transform:translate3d(0,0,0) scale(1) rotateX(0)}
+}
+@keyframes spatialExit{
+  from{opacity:1;transform:translate3d(0,0,0) scale(1)}
+  to{opacity:0;transform:translate3d(0,-16px,-50px) scale(.97)}
+}
+.spatial-back{
+  animation:spatialBack .4s var(--motion-ease) both;
+}
+@keyframes spatialBack{
+  from{opacity:0;transform:translate3d(0,-22px,-60px) scale(.96)}
+  to{opacity:1;transform:none}
+}
+.modal-backdrop{
+  animation:backdropIn .25s ease both;
+}
+@keyframes backdropIn{
+  from{opacity:0}to{opacity:1}
+}
+.game-stage canvas{
+  transition:transform .6s var(--motion-ease),filter .4s ease;
+}
+.game-stage:hover canvas{
+  transform:scale(1.012) translateZ(10px);
+  filter:saturate(1.08);
+}
+.topbar{
+  transform:translateY(calc(var(--scroll-progress) * -3px));
+}
+@media(prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;scroll-behavior:auto!important;transition-duration:.01ms!important}
+  .content:before,.content:after,.liquid-blob{animation:none}
+}
