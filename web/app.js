@@ -642,7 +642,7 @@ function applyLevel(level){
  document.querySelectorAll(".level-strip button").forEach(b=>b.classList.toggle("active",b.dataset.level===String(level)));
  document.getElementById("topnav").innerHTML=m.tabs.map((x,i)=>'<button type="button" class="'+(i===0?"active":"")+'" data-tab="'+x+'">'+x+'</button>').join("");
  document.getElementById("rail").innerHTML=m.rail.map((x,i)=>{const[a,b]=x.split("|");return '<button type="button" class="'+(i===0?"active":"")+'" data-rail="'+b+'"><span class="rail-icon">'+a+"</span>"+b+"</button>"}).join("");
- document.getElementById("projectTitle").innerHTML=m.title+" <span>✎</span>";
+ document.getElementById("projectTitle").childNodes[0].textContent=m.title+" "; document.getElementById("projectName").textContent=m.title.toUpperCase();
  document.getElementById("projectSub").textContent=m.sub;
  document.getElementById("guideHeading").textContent=m.guide;
  document.getElementById("guideText").textContent=m.guideText;
@@ -664,6 +664,5 @@ document.getElementById("topnav").addEventListener("click",e=>{const b=e.target.
 document.getElementById("rail").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;document.querySelectorAll("#rail button").forEach(x=>x.classList.remove("active"));b.classList.add("active");notice(b.dataset.rail+" selected");});
 document.getElementById("challengeBtn")?.addEventListener("click",()=>openWorkspacePanel("Challenges"));
 wireStudioControls();
-applyProjectStateToTitle();
-
 applyLevel(Number(localStorage.getItem("saral-class")||7));
+applyProjectStateToTitle();
