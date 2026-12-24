@@ -1,4 +1,4 @@
-import init, { check_source, compile_source, run_source, run_source_with_keys, version, debug_start, debug_step, debug_continue, debug_stop, debug_program, debug_step_over, debug_step_out, debug_run_to_pc, debug_evaluate, debug_set_variable } from "./pkg/saral.js";
+import init, { check_source, compile_source, run_source, run_source_with_keys, version, diagnostics, debug_start, debug_step, debug_continue, debug_stop, debug_program, debug_step_over, debug_step_out, debug_run_to_pc, debug_reverse_step, debug_evaluate, debug_set_variable } from "./pkg/saral.js";
 
 const starter = `GAME "SARAL Web"
 BACKGROUND "assets/background.png"
@@ -79,7 +79,9 @@ let debuggerState = {
   instruction: "<not started>",
   output: "",
   error: null,
-  halted: false
+  halted: false,
+  history: [],
+  diagnostics: []
 };
 
 function executableLines(source) {
@@ -120,11 +122,27 @@ function applyDebugState(raw) {
   debuggerState.lives = Number(state.lives || 0);
   debuggerState.error = state.error || null;
   debuggerState.halted = !!state.halted;
+  debuggerState.historyDepth = Number(state.history_depth || 0);
+  if (Array.isArray(state.history)) debuggerState.vmHistory = state.history;
   if (debuggerState.active && !state.line) debuggerState.line = debugPcToLine(debuggerState.pc);
   if (debuggerState.output) {
     const parsed = parseCommands(debuggerState.output);
     show(parsed.text || "(program finished with no text output)");
     drawCommands(parsed.commands);
+  }
+  if (debuggerState.active) {
+    const entry = {
+      pc: debuggerState.pc,
+      line: debuggerState.line,
+      steps: debuggerState.steps,
+      instruction: debuggerState.instruction,
+      halted: debuggerState.halted,
+      error: debuggerState.error
+    };
+    const last = debuggerState.history.at(-1);
+    if (!last || last.pc !== entry.pc || last.steps !== entry.steps || last.error !== entry.error) {
+      debuggerState.history = [...debuggerState.history, entry].slice(-300);
+    }
   }
   return state;
 }
@@ -232,6 +250,7 @@ function renderDebugger() {
   document.querySelectorAll("[data-remove-watch]").forEach(b=>b.onclick=()=>{
     debuggerState.watches=debuggerState.watches.filter(x=>x!==b.dataset.removeWatch);
     delete debuggerState.watchResults[b.dataset.removeWatch];
+    persistDebugWatches();
     renderDebugger();
   });
   const memoryHost=document.getElementById("debugMemory");
@@ -266,6 +285,7 @@ function renderDebugger() {
   renderDebugGutter();
   renderAdvancedDebuggerInspector();
   renderInlineDebugValues();
+  renderDebugTimeline();
 }
 
 function renderDebugGutter() {
@@ -273,7 +293,8 @@ function renderDebugGutter() {
   lines.innerHTML=source.map((_,i)=>{
     const bp=debuggerState.breakpoints.has(i);
     const current=debuggerState.active && debuggerState.line===i;
-    return '<button type="button" class="debug-line '+(bp?"has-breakpoint ":"")+(current?"current-line":"")+'" data-debug-line="'+i+'" aria-label="Line '+(i+1)+' breakpoint">'+(bp?"● ":"")+(i+1)+'</button>';
+    const d=(debuggerState.diagnostics||[]).find(x=>Number(x.line)===i+1);
+    return '<button type="button" class="debug-line '+(bp?"has-breakpoint ":"")+(current?"current-line ":"")+(d?.severity==="error"?"diagnostic-error ":"")+(d?.severity==="warning"?"diagnostic-warning":"")+'" data-debug-line="'+i+'" aria-label="Line '+(i+1)+' breakpoint">'+(bp?"● ":d?.severity==="error"?"● ":d?.severity==="warning"?"▲ ":"")+(i+1)+'</button>';
   }).join("");
   lines.querySelectorAll(".debug-line").forEach(b=>b.onclick=()=>{
     const n=Number(b.dataset.debugLine);
@@ -352,6 +373,7 @@ function debugStart() {
   debuggerState.lastRunOutput="";
   debuggerState.watchResults={};
   debuggerState.evaluationHistory=[];
+  debuggerState.history=[];
   debuggerState.lastBreakpointEvent=null;
   debuggerState.debugLogs=[];
   try {
@@ -378,8 +400,8 @@ function debugStop() {
   debuggerState.steps=0;
   debuggerState.variables={};
   debuggerState.temporaries={};
-  debuggerState.watches=[];
   debuggerState.watchResults={};
+  debuggerState.history=[];
   debuggerState.breakpointConfigs={};
   debuggerState.variableBaselines={};
   debuggerState.lastBreakpointEvent=null;
@@ -394,8 +416,19 @@ function debugStop() {
   setStatus("Debugger stopped");
 }
 
+function persistDebugWatches(){
+  localStorage.setItem("saral-debug-watches", JSON.stringify(debuggerState.watches || []));
+}
+function restoreDebugWatches(){
+  try{
+    const saved=JSON.parse(localStorage.getItem("saral-debug-watches") || "[]");
+    debuggerState.watches=Array.isArray(saved) ? saved.filter(x=>typeof x==="string" && x.trim()).slice(0,100) : [];
+  }catch{ debuggerState.watches=[]; }
+}
 function addDebugWatch(expression) {
+
   if(!debuggerState.watches.includes(expression)) debuggerState.watches.push(expression);
+  persistDebugWatches();
   evaluateDebugWatches();
   renderDebugger();
 }
@@ -410,6 +443,34 @@ function evaluateDebugWatches() {
       debuggerState.watchResults[expression]="Evaluation failed";
     }
   }
+}
+
+function debugReverse(){
+  if(!debuggerState.active) return;
+  try{
+    const state=JSON.parse(debug_reverse_step());
+    applyDebugState(state);
+    evaluateDebugWatches();
+    setStatus(debuggerState.historyDepth>0 ? "Reverse step, PC "+debuggerState.pc : "At beginning of debug history");
+    renderDebugger();
+  }catch{
+    setStatus("Reverse step failed");
+  }
+}
+
+function renderDebugTimeline(){
+  const host=document.getElementById("debugTimeline");
+  if(!host) return;
+  const history=debuggerState.history || [];
+  if(!history.length){host.innerHTML='<div class="debug-empty">Execution history will appear here.</div>';return;}
+  host.innerHTML=history.slice(-80).map((entry,index)=>{
+    const active=index===history.slice(-80).length-1;
+    return '<button type="button" class="debug-timeline-item '+(active?"active":"")+'" data-history-index="'+(history.length-80+index)+'">'+
+      '<span>#'+escapeHtml(String(entry.steps))+'</span><b>PC '+escapeHtml(String(entry.pc))+'</b><small>Line '+escapeHtml(String((entry.line??0)+1))+'</small></button>';
+  }).join("");
+  host.querySelectorAll("[data-history-index]").forEach(b=>b.onclick=()=>{
+    setStatus("Timeline entry selected. Use Reverse Step to move the VM back.");
+  });
 }
 
 function debugStep() {
@@ -548,7 +609,10 @@ function debugSource() {
 
 function lineNumbers() {
   if(debuggerState.active){ renderDebugGutter(); return; }
-  lines.innerHTML = code.value.split("\n").map((_, i) => '<span>'+ (i + 1) +'</span>').join("");
+  lines.innerHTML = code.value.split("\n").map((_, i) => {
+    const d=(debuggerState.diagnostics||[]).find(x=>Number(x.line)===i+1);
+    return '<span class="'+(d?.severity==="error"?"diagnostic-error ":"")+(d?.severity==="warning"?"diagnostic-warning":"")+'" title="'+escapeHtml(d ? d.code+": "+d.message : "")+'">'+(d?.severity==="error"?"● ":d?.severity==="warning"?"▲ ":"")+(i+1)+'</span>';
+  }).join("");
 }
 
 function setStatus(value) { status.textContent = value; }
@@ -745,7 +809,8 @@ async function boot() {
   try {
     await init();
     code.value = localStorage.getItem("saral-web-code") || starter;
-    lineNumbers();
+    restoreDebugWatches();
+    refreshDiagnostics();
     setStatus(`SARAL ${version()} WebAssembly ready`);
     gameStatus.textContent = "Ready";
     show("Real SARAL compiler, bytecode compiler, and Web runtime loaded.\nPress Run or Play.");
@@ -756,8 +821,35 @@ async function boot() {
   }
 }
 
+function refreshDiagnostics(){
+  try{
+    const result=JSON.parse(diagnostics(code.value));
+    debuggerState.diagnostics=Array.isArray(result.diagnostics)?result.diagnostics:[];
+  }catch{
+    debuggerState.diagnostics=[];
+  }
+  lineNumbers();
+  renderDiagnosticPanel();
+}
+function renderDiagnosticPanel(){
+  const host=document.getElementById("diagnosticPanel");
+  if(!host) return;
+  const items=debuggerState.diagnostics||[];
+  host.hidden=!items.length;
+  host.innerHTML=items.map(d=>'<button type="button" class="diagnostic-item '+escapeHtml(d.severity||"error")+'" data-diagnostic-line="'+Number(d.line)+'"><b>'+escapeHtml(d.severity==="warning"?"Warning":"Error")+' '+escapeHtml(d.code||"")+'</b><span>Line '+Number(d.line)+', column '+Number(d.column)+'</span><small>'+escapeHtml(d.message||"")+'</small></button>').join("");
+  host.querySelectorAll("[data-diagnostic-line]").forEach(b=>b.onclick=()=>{
+    const line=Number(b.dataset.diagnosticLine)-1;
+    const text=code.value.split(/\r?\n/).slice(0,line).join("\n");
+    const start=text.length+(line>0?1:0);
+    code.focus(); code.setSelectionRange(start,start);
+    code.scrollTop=Math.max(0,line*20-100);
+  });
+}
 function check() {
+  refreshDiagnostics();
+
   const result = check_source(code.value);
+  refreshDiagnostics();
   show(result);
   setStatus(result === "OK" ? "Valid SARAL" : "Needs attention");
 }
@@ -771,7 +863,7 @@ function compile() {
 code.addEventListener("input", () => {
   localStorage.setItem("saral-web-code", code.value);
   if(debuggerState.active){ debuggerState.executable=executableLines(code.value); }
-  lineNumbers();
+  refreshDiagnostics();
 });
 
 code.addEventListener("keydown", event => {
@@ -820,6 +912,7 @@ document.getElementById("compileBtn")?.addEventListener("click", compile);
 document.getElementById("debugBtn")?.addEventListener("click", debugSource);
 document.getElementById("debugStart")?.addEventListener("click", debugStart);
 document.getElementById("debugStep")?.addEventListener("click", debugStep);
+document.getElementById("debugReverse")?.addEventListener("click", debugReverse);
 document.getElementById("debugStepOver")?.addEventListener("click", debugStepOver);
 document.getElementById("debugStepOut")?.addEventListener("click", debugStepOut);
 document.getElementById("debugRunCursor")?.addEventListener("click", debugRunToCursor);
