@@ -262,10 +262,11 @@ fn debug_source_map(source: &str, program: &bytecode::Program) -> Vec<usize> {
 fn debug_state_json(session: &DebugSession, breakpoint_hit: bool) -> String {
     let instruction = session.program.instructions.get(session.pc).map(|i| i.to_string()).unwrap_or_else(|| "<halted>".into());
     let source_line = session.source_lines.get(session.pc).copied().unwrap_or(0);
-    let variables = session.vm.vars.iter().map(|(k,v)| (k.clone(), v.to_string())).collect::<std::collections::HashMap<_,_>>();
     let stack = session.vm.calls.iter().rev().map(|f| {
         serde_json::json!({"return_pc": f.return_pc, "bindings": f.bindings.iter().map(|(n,v)| (n.clone(), v.as_ref().map(|x| x.to_string()))).collect::<std::collections::HashMap<_,_>>()})
     }).collect::<Vec<_>>();
+    let temporaries = session.vm.temps.iter().map(|(k,v)| (k.to_string(), serde_json::json!({"type": debug_value_type(v), "value": v.to_string()}))).collect::<std::collections::HashMap<_,_>>();
+    let variables = session.vm.vars.iter().map(|(k,v)| (k.clone(), serde_json::json!({"type": debug_value_type(v), "value": v.to_string()}))).collect::<std::collections::HashMap<_,_>>();
     serde_json::json!({
         "pc": session.pc,
         "line": source_line,
@@ -274,6 +275,7 @@ fn debug_state_json(session: &DebugSession, breakpoint_hit: bool) -> String {
         "paused": !session.halted && session.pc < session.program.instructions.len(),
         "steps": session.steps,
         "variables": variables,
+        "temporaries": temporaries,
         "stack": stack,
         "output": session.vm.output,
         "score": session.vm.score,
@@ -307,6 +309,63 @@ pub fn debug_start(source: &str, keys: &str) -> String {
         }
         Err(e) => serde_json::json!({"halted":true,"paused":false,"error":e}).to_string()
     }
+}
+
+#[cfg(target_arch = "wasm32")]
+fn debug_value_type(value: &Value) -> &'static str {
+    match value {
+        Value::String(_) => "string",
+        Value::Number(_) => "number",
+        Value::Boolean(_) => "boolean",
+        Value::List(_) => "list",
+    }
+}
+
+#[cfg(target_arch = "wasm32")]
+fn debug_error(message: impl Into<String>) -> String {
+    serde_json::json!({"ok":false,"error":message.into()}).to_string()
+}
+
+#[wasm_bindgen]
+pub fn debug_evaluate(expression: &str) -> String {
+    DEBUG_SESSION.with(|slot| {
+        let mut slot = slot.borrow_mut();
+        let Some(session) = slot.as_mut() else {
+            return debug_error("No active debug session.");
+        };
+        if session.halted {
+            return debug_error("The debug session is halted.");
+        }
+        let source = format!("__SARAL_DEBUG_WATCH = {}", expression.trim());
+        let Ok(program) = compile_internal(&source) else {
+            return debug_error("Could not parse that expression.");
+        };
+        let mut local_pc = 0usize;
+        let before = session.vm.vars.remove("__SARAL_DEBUG_WATCH");
+        let result = loop {
+            if local_pc >= program.instructions.len() {
+                break session.vm.vars.get("__SARAL_DEBUG_WATCH").cloned();
+            }
+            match step_vm(&program, &mut session.vm, &mut local_pc, &session.pressed_keys) {
+                Ok(true) => break session.vm.vars.get("__SARAL_DEBUG_WATCH").cloned(),
+                Ok(false) => continue,
+                Err(e) => break {
+                    session.vm.vars.remove("__SARAL_DEBUG_WATCH");
+                    session.vm.vars.remove("__SARAL_DEBUG_WATCH");
+                    return debug_error(e);
+                }
+            }
+        };
+        let value = result;
+        session.vm.vars.remove("__SARAL_DEBUG_WATCH");
+        if let Some(old) = before {
+            session.vm.vars.insert("__SARAL_DEBUG_WATCH".into(), old);
+        }
+        match value {
+            Some(v) => serde_json::json!({"ok":true,"expression":expression,"type":debug_value_type(&v),"value":v.to_string()}).to_string(),
+            None => debug_error("Expression produced no value."),
+        }
+    })
 }
 
 #[wasm_bindgen]
