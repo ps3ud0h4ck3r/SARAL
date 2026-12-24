@@ -18,7 +18,7 @@ pub fn check_source(source: &str) -> String {
 pub fn compile_source(source: &str) -> String {
     match compile_internal(source) {
         Ok(program) => format!("OK, {} bytecode instructions", program.instructions.len()),
-        Err(e) => e,
+        Err(e) => diagnostics::enhance_parse_error(source, &e),
     }
 }
 
