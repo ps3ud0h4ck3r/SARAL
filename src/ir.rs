@@ -150,6 +150,8 @@ pub enum Instruction {
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct Program {
     pub instructions: Vec<Instruction>,
+    /// Source line for each IR instruction after lowering.
+    pub instruction_lines: Vec<usize>,
 }
 
 impl std::fmt::Display for Value {
