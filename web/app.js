@@ -810,7 +810,10 @@ async function boot() {
     await init();
     code.value = localStorage.getItem("saral-web-code") || starter;
     restoreDebugWatches();
+    buildSemanticIndex();
+    await refreshLanguageServer();
     refreshDiagnostics();
+    renderSemanticOverlayAndFolds();
     setStatus(`SARAL ${version()} WebAssembly ready`);
     gameStatus.textContent = "Ready";
     show("Real SARAL compiler, bytecode compiler, and Web runtime loaded.\nPress Run or Play.");
@@ -849,6 +852,28 @@ const SARAL_CONTEXT = {
 let autocompleteIndex=0;
 let autocompleteItems=[];
 
+const languageServer = typeof Worker!=="undefined" ? new Worker("./saral-language-server.js") : null;
+let languageServerRequestId=0;
+const languageServerPending=new Map();
+const languageServerState={analysis:null,folds:[],ready:false};
+if(languageServer){
+  languageServer.onmessage=e=>{const p=languageServerPending.get(e.data.id);if(!p)return;languageServerPending.delete(e.data.id);p(e.data.result);};
+  languageServer.postMessage({id:++languageServerRequestId,method:"initialize",source:""});
+}
+function languageRequest(method,payload={}){
+  return new Promise(resolve=>{
+    if(!languageServer){resolve(null);return;}
+    const id=++languageServerRequestId;languageServerPending.set(id,resolve);languageServer.postMessage({id,method,...payload});
+  });
+}
+async function refreshLanguageServer(){
+  const result=await languageRequest("analyze",{source:code.value});
+  if(!result)return;
+  languageServerState.analysis=result;languageServerState.ready=true;
+  const folds=await languageRequest("folding",{source:code.value});
+  languageServerState.folds=folds?.ranges||[];
+  renderSemanticOverlay();lineNumbers();
+}
 const semanticState = {
   definitions: new Map(),
   functions: new Map(),
@@ -967,6 +992,77 @@ function semanticNavigate(kind){
   return true;
 }
 
+function currentFoldedSource(){
+  const collapsed=new Set(JSON.parse(localStorage.getItem("saral-folded-lines")||"[]"));
+  const hidden=new Set();
+  for(const f of languageServerState.folds){if(collapsed.has(f.start))for(let i=f.start+1;i<=f.end;i++)hidden.add(i);}
+  return {hidden};
+}
+function toggleFold(line){
+  const collapsed=new Set(JSON.parse(localStorage.getItem("saral-folded-lines")||"[]"));
+  collapsed.has(line)?collapsed.delete(line):collapsed.add(line);
+  localStorage.setItem("saral-folded-lines",JSON.stringify([...collapsed]));
+  renderSemanticOverlay();lineNumbers();
+}
+function highlightSaral(source){
+  const parts=escapeHtml(source).split(/(\b[A-Za-z_][A-Za-z0-9_]*\b|"(?:[^"\\]|\\.)*"|\b\d+(?:\.\d+)?\b|\/\/.*|#.*)/g);
+  return parts.map(t=>{
+    if(/^\/\//.test(t)||/^#/.test(t))return '<span class="tok-comment">'+t+'</span>';
+    if(/^"/.test(t))return '<span class="tok-string">'+t+'</span>';
+    if(/^\d/.test(t))return '<span class="tok-number">'+t+'</span>';
+    if(/^[A-Za-z_]/.test(t)){
+      const u=t.toUpperCase();
+      if(SARAL_KEYWORDS.includes(u))return '<span class="tok-keyword">'+t+'</span>';
+      if(semanticState.functions.has(t))return '<span class="tok-function">'+t+'</span>';
+      if(semanticState.definitions.has(t))return '<span class="tok-variable">'+t+'</span>';
+    }
+    return t;
+  }).join("");
+}
+function renderSemanticOverlay(){
+  const host=document.getElementById("codeHighlight");if(!host)return;
+  const {hidden}=currentFoldedSource();
+  const rows=code.value.split(/\r?\n/);
+  host.innerHTML=rows.map((line,i)=>hidden.has(i)?'<span class="folded-placeholder">…</span>':highlightSaral(line)).join("\n")+"\n";
+}
+function renderFoldControls(){
+  const host=document.getElementById("foldControls");if(!host)return;
+  const collapsed=new Set(JSON.parse(localStorage.getItem("saral-folded-lines")||"[]"));
+  host.innerHTML=(languageServerState.folds||[]).map(f=>'<button type="button" class="fold-control '+(collapsed.has(f.start)?"collapsed":"")+'" data-fold-line="'+f.start+'" style="top:'+(f.start*23+14)+'px">'+(collapsed.has(f.start)?"▸":"▾")+'</button>').join("");
+  host.querySelectorAll("[data-fold-line]").forEach(b=>b.onclick=()=>toggleFold(Number(b.dataset.foldLine)));
+}
+function renderSemanticOverlayAndFolds(){renderSemanticOverlay();renderFoldControls();}
+async function renameSymbol(){
+  buildSemanticIndex();const token=semanticTokenAtCursor();if(!token)return;
+  const oldName=token.name;if(!semanticState.definitions.has(oldName)){setStatus("No definition found for "+oldName);return;}
+  openModal("Rename Symbol • "+oldName,'<label>New name<input id="renameSymbolInput" value="'+escapeHtml(oldName)+'" spellcheck="false"></label><div class="modal-actions"><button class="btn play" id="renameApply">Rename</button></div>');
+  document.getElementById("renameApply").onclick=async()=>{
+    const newName=document.getElementById("renameSymbolInput")?.value.trim(),result=await languageRequest("rename",{source:code.value,oldName,newName});
+    if(!result?.ok){setStatus(result?.error||"Rename failed");return;}
+    code.value=result.source;localStorage.setItem("saral-web-code",code.value);closeModal();buildSemanticIndex();await refreshLanguageServer();refreshDiagnostics();lineNumbers();setStatus("Renamed "+oldName+" to "+newName);
+  };
+}
+async function formatSourceInEditor(){
+  const result=await languageRequest("formatting",{source:code.value});if(!result?.source)return;
+  const pos=code.selectionStart||0;code.value=result.source;code.selectionStart=code.selectionEnd=Math.min(pos,code.value.length);
+  localStorage.setItem("saral-web-code",code.value);buildSemanticIndex();await refreshLanguageServer();refreshDiagnostics();lineNumbers();setStatus("Formatted SARAL");
+}
+function matchBracket(){
+  const pos=code.selectionStart||0,src=code.value;
+  let p=pos-1;if(!"()[]".includes(src[p]))p=pos;
+  const pair={"(" : ")",")":"(","[":"]","]":"["};const open="([{".includes(src[p]),close=pair[src[p]];
+  if(!close)return;
+  let depth=0,step=open?1:-1;
+  for(let i=p;open?i<src.length:i>=0;i+=step){
+    const ch=src[i];if(ch===src[p])depth++;else if(ch===close){depth--;if(depth===0){code.focus();code.setSelectionRange(p,i+1);setStatus("Matching bracket at position "+(i+1));return;}}
+  }
+  setStatus("No matching bracket");
+}
+function renderBracketMatch(){
+  const src=code.value,pos=code.selectionStart||0,host=document.getElementById("bracketMarker");if(!host)return;
+  const ch=src[pos]||src[pos-1],pairs={"(" : ")",")":"(","[":"]","]":"["};if(!pairs[ch]){host.hidden=true;return;}
+  host.hidden=false;host.textContent="Bracket: "+ch+" ↔ "+pairs[ch];
+}
 function renderSemanticHover(){
   const tip=document.getElementById("semanticHover");
   if(!tip) return;
@@ -1118,18 +1214,23 @@ function compile() {
 code.addEventListener("input", () => {
   localStorage.setItem("saral-web-code", code.value);
   if(debuggerState.active){ debuggerState.executable=executableLines(code.value); }
-  refreshDiagnostics();
+  refreshDiagnostics(); refreshLanguageServer(); buildSemanticIndex(); renderSemanticOverlayAndFolds();
 });
 code.addEventListener("input",()=>{buildSemanticIndex();autocompleteIndex=0;renderAutocomplete();renderSignatureHint();renderSemanticHover();});
 code.addEventListener("click",()=>renderAutocomplete());
 code.addEventListener("keydown",e=>{if(handleAutocompleteKey(e))return;});
 code.addEventListener("blur",()=>setTimeout(()=>{const p=document.getElementById("autocompletePanel");if(p)p.hidden=true;},150));
-code.addEventListener("keyup",()=>{renderSignatureHint();renderSemanticHover();});
+code.addEventListener("keyup",()=>{renderSignatureHint();renderSemanticHover();renderBracketMatch();});
+code.addEventListener("click",()=>renderBracketMatch());
+code.addEventListener("scroll",()=>{const h=document.getElementById("codeHighlight");if(h)h.scrollTop=code.scrollTop;const fc=document.getElementById("foldControls");if(fc)fc.style.transform="translateY(-"+code.scrollTop+"px)";});
 code.addEventListener("mouseup",()=>{renderSignatureHint();renderSemanticHover();});
 code.addEventListener("mousemove",()=>renderSemanticHover());
 code.addEventListener("keydown",e=>{
   if(e.key==="F12"){e.preventDefault();semanticNavigate("definition");}
-  else if((e.shiftKey && e.key==="F12") || ((e.ctrlKey||e.metaKey) && e.key==="F2")){e.preventDefault();semanticNavigate("references");}
+  else if((e.shiftKey && e.key==="F12")){e.preventDefault();semanticNavigate("references");}
+  else if((e.ctrlKey||e.metaKey) && e.key==="F2"){e.preventDefault();renameSymbol();}
+  else if(e.key==="F7"){e.preventDefault();formatSourceInEditor();}
+  else if(e.key==="F9"){e.preventDefault();matchBracket();}
   else if((e.ctrlKey||e.metaKey) && e.key==="Enter" && e.shiftKey){e.preventDefault();semanticNavigate("references");}
 });
 code.addEventListener("dblclick",()=>{semanticNavigate("definition");});
@@ -1144,6 +1245,7 @@ code.addEventListener("keydown", event => {
     code.value = code.value.slice(0, a) + "  " + code.value.slice(b);
     code.selectionStart = code.selectionEnd = a + 2;
     lineNumbers();
+    renderSemanticOverlay();
   }
   if ((event.ctrlKey || event.metaKey) && event.key === "Enter") {
     event.preventDefault();
@@ -1159,6 +1261,9 @@ window.addEventListener("keyup", event => pressed.delete(keyName(event)));
 
 document.getElementById("goDefinitionBtn")?.addEventListener("click",()=>semanticNavigate("definition"));
 document.getElementById("findReferencesBtn")?.addEventListener("click",()=>semanticNavigate("references"));
+document.getElementById("renameSymbolBtn")?.addEventListener("click",renameSymbol);
+document.getElementById("formatBtn")?.addEventListener("click",formatSourceInEditor);
+document.getElementById("bracketBtn")?.addEventListener("click",matchBracket);
 document.getElementById("runBtn").onclick = run;
 document.getElementById("playBtn").onclick = togglePlay;
 document.getElementById("checkBtn").onclick = check;
