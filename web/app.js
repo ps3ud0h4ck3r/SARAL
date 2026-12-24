@@ -69,6 +69,8 @@ let debuggerState = {
   evaluationHistory: [],
   objects: {},
   memory: {},
+  score: 0,
+  lives: 0,
   breakpointConfigs: {},
   variableBaselines: {},
   breakOnExceptions: true,
@@ -114,6 +116,8 @@ function applyDebugState(raw) {
   debuggerState.output = state.output || "";
   debuggerState.objects = state.objects || {};
   debuggerState.memory = state.memory || {};
+  debuggerState.score = Number(state.score || 0);
+  debuggerState.lives = Number(state.lives || 0);
   debuggerState.error = state.error || null;
   debuggerState.halted = !!state.halted;
   if (debuggerState.active && !state.line) debuggerState.line = debugPcToLine(debuggerState.pc);
