@@ -605,3 +605,21 @@ fn phase12_debug_options_are_available() {
     assert!(options.inspect);
     assert_eq!(options.breakpoint, Some(3));
 }
+
+
+#[test]
+fn source_lines_follow_nested_statements_into_bytecode() {
+    let source = "REPEAT 2 TIMES:\n    SHOW \"outer\"\n    IF TRUE:\n        SHOW \"inner\"\n";
+    let ast = parser::parse(&lexer::lex(source)).expect("program should parse");
+    assert_eq!(ast.statement_lines, vec![1, 2, 3, 4]);
+
+    let ir = lower::lower(&ast);
+    assert_eq!(ir.instruction_lines.len(), ir.instructions.len());
+    assert!(ir.instruction_lines.iter().any(|line| *line == 2));
+    assert!(ir.instruction_lines.iter().any(|line| *line == 4));
+
+    let bytecode = bytecode::compile(&ir).expect("program should compile");
+    assert_eq!(bytecode.instruction_lines.len(), bytecode.instructions.len());
+    assert!(bytecode.instruction_lines.iter().any(|line| *line == 2));
+    assert!(bytecode.instruction_lines.iter().any(|line| *line == 4));
+}
