@@ -402,3 +402,16 @@ body.motion-ready{
   .editor-intelligence button{font-size:10px;padding:5px 7px}
   .signature-hint,.semantic-hover{left:12px;right:12px;max-width:none}
 }
+
+/* Items 31-39 */
+#codeHighlight{position:absolute;inset:0 0 0 58px;margin:0;padding:14px 18px;font:14px/1.65 "JetBrains Mono",Consolas,monospace;white-space:pre-wrap;word-break:break-word;overflow:hidden;color:#e8e5ff;pointer-events:none;z-index:0}
+#code{position:relative;z-index:1;background:transparent!important;color:transparent!important;caret-color:#fff!important}
+#code::selection{background:rgba(118,83,255,.28);color:transparent}
+.tok-keyword{color:#b58cff;font-weight:800}.tok-string{color:#72e0b1}.tok-number{color:#ffcf70}.tok-comment{color:#777594;font-style:italic}.tok-function{color:#63c8ff;font-weight:800}.tok-variable{color:#f3e7ff}
+#foldControls{position:absolute;inset:0 auto 0 0;width:58px;z-index:4;pointer-events:none}
+.fold-control{position:absolute;left:40px;border:0;background:transparent;color:#aaa7c7;font-size:11px;cursor:pointer;pointer-events:auto}
+.fold-control.collapsed{color:#a987ff}
+.folded-placeholder{color:#777594}
+.bracket-marker{position:absolute;right:10px;top:7px;z-index:6;padding:4px 8px;border:1px solid rgba(118,83,255,.3);border-radius:8px;background:rgba(31,25,70,.82);color:#cfc9ff;font:10px ui-monospace,monospace}
+.editor-intelligence button{white-space:nowrap}
+@media(max-width:720px){#codeHighlight{left:8px;padding-left:10px}.fold-control{left:6px}.bracket-marker{right:6px}}
