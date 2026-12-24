@@ -1,4 +1,4 @@
-import init, { check_source, compile_source, run_source, run_source_with_keys, version, debug_start, debug_step, debug_continue, debug_stop, debug_program, debug_step_over, debug_step_out, debug_run_to_pc } from "./pkg/saral.js";
+import init, { check_source, compile_source, run_source, run_source_with_keys, version, debug_start, debug_step, debug_continue, debug_stop, debug_program, debug_step_over, debug_step_out, debug_run_to_pc, debug_evaluate } from "./pkg/saral.js";
 
 const starter = `GAME "SARAL Web"
 BACKGROUND "assets/background.png"
@@ -61,6 +61,9 @@ let debuggerState = {
   executable: [],
   instructions: [],
   variables: {},
+  temporaries: {},
+  watches: [],
+  watchResults: {},
   stack: [],
   instruction: "<not started>",
   output: "",
@@ -90,6 +93,7 @@ function applyDebugState(raw) {
   debuggerState.steps = Number(state.steps || 0);
   debuggerState.line = Math.max(0, Number(state.line || 1) - 1);
   debuggerState.variables = state.variables || {};
+  debuggerState.temporaries = state.temporaries || {};
   debuggerState.stack = state.stack || [];
   debuggerState.instruction = state.instruction || "<halted>";
   debuggerState.output = state.output || "";
@@ -118,12 +122,26 @@ function renderDebugger() {
     ? bp.map(n=>'<button class="debug-row breakpoint-row" data-debug-line="'+n+'">● Line '+(n+1)+' → PC '+(debugLineToPc(n) ?? "?")+'</button>').join("")
     : '<div class="debug-empty">Click a line number to add a breakpoint.</div>';
   const vars=Object.entries(debuggerState.variables||{});
+  const temps=Object.entries(debuggerState.temporaries||{});
   document.getElementById("debugVariables").innerHTML =
-    (vars.length ? vars.map(([k,v])=>'<div class="debug-row"><b>'+escapeHtml(k)+'</b><span>'+escapeHtml(String(v))+'</span></div>').join("") :
-    '<div class="debug-empty">No runtime variables yet.</div>');
+    (vars.length ? vars.map(([k,v])=>'<button type="button" class="debug-row inspect-variable" data-watch-expression="'+escapeHtml(k)+'"><b>'+escapeHtml(k)+'</b><span>'+escapeHtml(String(v.value ?? v))+'</span></button>').join("") :
+    '<div class="debug-empty">No runtime variables yet.</div>') +
+    (temps.length ? '<div class="debug-subtitle">Temporaries</div>'+temps.map(([k,v])=>'<div class="debug-row"><b>%'+escapeHtml(k)+'</b><span>'+escapeHtml(String(v.value ?? v))+'</span></div>').join("") : '') +
+    '<div class="debug-subtitle">Watch</div><div class="watch-add"><input id="debugWatchInput" placeholder="e.g. score + 10" value=""><button id="debugWatchAdd">＋ Watch</button></div>' +
+    (debuggerState.watches.length ? debuggerState.watches.map(expr=>'<div class="debug-row watch-row"><code>'+escapeHtml(expr)+'</code><span>'+escapeHtml(String(debuggerState.watchResults[expr] ?? "not evaluated"))+'</span><button type="button" data-remove-watch="'+escapeHtml(expr)+'">×</button></div>').join("") : '<div class="debug-empty">Add an expression to watch.</div>');
   document.getElementById("debugStack").innerHTML =
     (debuggerState.stack.length ? debuggerState.stack.map((f,i)=>'<div class="debug-row"><span>Frame '+i+'</span><small>return PC '+f.return_pc+'</small></div>').join("") :
     '<div class="debug-row"><span>main</span><small>PC '+debuggerState.pc+'</small></div>');
+  document.querySelectorAll(".inspect-variable").forEach(b=>b.onclick=()=>addDebugWatch(b.dataset.watchExpression));
+  document.getElementById("debugWatchAdd")?.addEventListener("click",()=>{
+    const input=document.getElementById("debugWatchInput");
+    if(input?.value.trim()) addDebugWatch(input.value.trim());
+  });
+  document.querySelectorAll("[data-remove-watch]").forEach(b=>b.onclick=()=>{
+    debuggerState.watches=debuggerState.watches.filter(x=>x!==b.dataset.removeWatch);
+    delete debuggerState.watchResults[b.dataset.removeWatch];
+    renderDebugger();
+  });
   document.getElementById("debugConsole").textContent =
     debuggerState.error ? "Runtime error: "+debuggerState.error :
     "PC "+debuggerState.pc+"\n"+debuggerState.instruction+(debuggerState.output ? "\n\n"+debuggerState.output : "");
@@ -164,6 +182,7 @@ function debugStart() {
   debuggerState.executable=executableLines(code.value);
   debuggerState.line=debuggerState.executable[0]?.i || 0;
   debuggerState.lastRunOutput="";
+  debuggerState.watchResults={};
   try {
     const program=JSON.parse(debug_program(code.value));
     debuggerState.instructions=program.instructions || [];
@@ -185,6 +204,9 @@ function debugStop() {
   debuggerState.pc=0;
   debuggerState.steps=0;
   debuggerState.variables={};
+  debuggerState.temporaries={};
+  debuggerState.watches=[];
+  debuggerState.watchResults={};
   debuggerState.stack=[];
   debuggerState.instruction="<stopped>";
   debuggerState.output="";
@@ -195,10 +217,29 @@ function debugStop() {
   setStatus("Debugger stopped");
 }
 
+function addDebugWatch(expression) {
+  if(!debuggerState.watches.includes(expression)) debuggerState.watches.push(expression);
+  evaluateDebugWatches();
+  renderDebugger();
+}
+
+function evaluateDebugWatches() {
+  if(!debuggerState.active || debuggerState.halted) return;
+  for(const expression of debuggerState.watches) {
+    try {
+      const result=JSON.parse(debug_evaluate(expression));
+      debuggerState.watchResults[expression]=result.ok ? result.value : "Error: "+result.error;
+    } catch {
+      debuggerState.watchResults[expression]="Evaluation failed";
+    }
+  }
+}
+
 function debugStep() {
   if(!debuggerState.active) debugStart();
   if(debuggerState.halted) return;
   applyDebugState(debug_step());
+  evaluateDebugWatches();
   setStatus(debuggerState.error ? "Runtime error" : debuggerState.halted ? "Program halted" : "Stepped to PC "+debuggerState.pc);
   renderDebugger();
 }
@@ -208,6 +249,7 @@ function debugContinue() {
   if(debuggerState.halted) return;
   const pcs=[...debuggerState.pcBreakpoints].join(",");
   applyDebugState(debug_continue(pcs));
+  evaluateDebugWatches();
   setStatus(debuggerState.error ? "Runtime error" : debuggerState.halted ? "Program completed" : "Breakpoint at PC "+debuggerState.pc);
   renderDebugger();
 }
@@ -216,6 +258,7 @@ function debugStepOver() {
   if(!debuggerState.active) debugStart();
   if(debuggerState.halted) return;
   applyDebugState(debug_step_over());
+  evaluateDebugWatches();
   setStatus(debuggerState.error ? "Runtime error" : debuggerState.halted ? "Program halted" : "Step over");
   renderDebugger();
 }
@@ -224,6 +267,7 @@ function debugStepOut() {
   if(!debuggerState.active) debugStart();
   if(debuggerState.halted) return;
   applyDebugState(debug_step_out());
+  evaluateDebugWatches();
   setStatus(debuggerState.error ? "Runtime error" : debuggerState.halted ? "Program halted" : "Step out");
   renderDebugger();
 }
