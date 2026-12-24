@@ -73,12 +73,13 @@
         <section class="card editor-card">
           <div class="editor-head"><span>main.srl</span><span id="status">Ready</span><div><button id="debugBtn">🐞 Debug</button><button id="checkBtn">Check</button><button id="compileBtn">Build</button><button id="runBtn">Run</button></div></div>
           <div class="editor"><div id="lines"></div><textarea id="code" spellcheck="false" aria-label="SARAL code"></textarea><div id="inlineValues" class="inline-values" aria-hidden="true"></div></div>
+          <div id="diagnosticPanel" class="diagnostic-panel" hidden></div>
           <div class="output"><div class="output-head">Console <button id="clearBtn">Clear</button></div><pre id="output">SARAL compiler loading...</pre></div>
           <div class="debugger-panel" id="debuggerPanel" hidden>
             <div class="debugger-head">
               <div><b>🐞 SARAL Debugger</b><small id="debugLocation">Ready to debug</small></div>
               <div class="debugger-controls">
-                <label class="debug-toggle"><input type="checkbox" id="debugBreakExceptions" checked> Break on errors</label><button id="debugStart">▶ Start</button><button id="debugStep">⏭ Step Into</button><button id="debugStepOver">⤵ Step Over</button><button id="debugStepOut">⤴ Step Out</button><button id="debugRunCursor">⌁ Run to Cursor</button><button id="debugContinue">▶ Continue</button><button id="debugStop">■ Stop</button>
+                <label class="debug-toggle"><input type="checkbox" id="debugBreakExceptions" checked> Break on errors</label><button id="debugStart">▶ Start</button><button id="debugReverse">⏮ Reverse</button><button id="debugStep">⏭ Step Into</button><button id="debugStepOver">⤵ Step Over</button><button id="debugStepOut">⤴ Step Out</button><button id="debugRunCursor">⌁ Run to Cursor</button><button id="debugContinue">▶ Continue</button><button id="debugStop">■ Stop</button>
               </div>
             </div>
             <div class="debugger-grid">
@@ -89,6 +90,10 @@
             <section class="debug-memory-panel">
               <div class="debug-title">VM Memory & Temporaries</div>
               <div id="debugMemory" class="debug-memory"></div>
+            </section>
+            <section class="debug-memory-panel">
+              <div class="debug-title">Debugger Timeline</div>
+              <div id="debugTimeline" class="debug-timeline"></div>
             </section>
             <div class="debug-console"><div class="debug-title">Debug Console</div><pre id="debugConsole"></pre></div>
           </div>
