@@ -1217,6 +1217,7 @@ function compile() {
 
 code.addEventListener("input", () => {
   localStorage.setItem("saral-web-code", code.value);
+  if(window.SaralProjectSystem && activeProjectFile) window.SaralProjectSystem.write(activeProjectFile,code.value);
   if(debuggerState.active){ debuggerState.executable=executableLines(code.value); }
   refreshDiagnostics(); refreshLanguageServer(); buildSemanticIndex(); renderSemanticOverlayAndFolds();
 });
