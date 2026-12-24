@@ -111,3 +111,34 @@ pub fn warnings(source: &str) -> Vec<Diagnostic> {
     }
     out
 }
+
+
+pub fn enhance_parse_error(source: &str, error: &str) -> String {
+    let lower = error.to_ascii_lowercase();
+    let mut suggestion = String::new();
+    if lower.contains("expected a variable name") {
+        suggestion = " Use an identifier such as score, name, or player.".into();
+    } else if lower.contains("expected '='") {
+        suggestion = " Assignment syntax is: name = value.".into();
+    } else if lower.contains("expected an indented block") {
+        suggestion = " Add a colon ':' and indent the following statements by 4 spaces.".into();
+    } else if lower.contains("expected times") {
+        suggestion = " Repeat syntax is: REPEAT 5 TIMES:".into();
+    } else if lower.contains("expected to") {
+        suggestion = " Check the command syntax and use TO between the two values.".into();
+    } else if lower.contains("expected at") {
+        suggestion = " Check the command syntax and use AT before coordinates.".into();
+    } else if lower.contains("unexpected token") {
+        suggestion = " Check spelling, indentation, and the command keywords on this line.".into();
+    }
+    let line_hint = source.lines().enumerate().find(|(_, line)| {
+        let t=line.trim();
+        !t.is_empty() && !t.starts_with('#')
+    }).map(|(i,line)| format!(" Source begins at line {}: {}", i+1, line.trim()));
+    match (line_hint, suggestion.is_empty()) {
+        (Some(h), false) => format!("{}{} {}", error, suggestion, h),
+        (Some(h), true) => format!("{} {}", error, h),
+        _ if !suggestion.is_empty() => format!("{}{}", error, suggestion),
+        _ => error.to_string()
+    }
+}
