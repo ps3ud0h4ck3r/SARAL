@@ -849,7 +849,144 @@ const SARAL_CONTEXT = {
 let autocompleteIndex=0;
 let autocompleteItems=[];
 
+const semanticState = {
+  definitions: new Map(),
+  functions: new Map(),
+  references: new Map(),
+  hover: null,
+  signature: null
+};
+
+function buildSemanticIndex(){
+  semanticState.definitions.clear();
+  semanticState.functions.clear();
+  semanticState.references.clear();
+  const source=code.value;
+  const rows=source.split(/\r?\n/);
+  const definitionPatterns=[
+    /^\s*FUNCTION\s+([A-Za-z_][A-Za-z0-9_]*)(?:\s*\(([^)]*)\))?\s*:/i,
+    /^\s*([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(?!=)/,
+    /^\s*(?:FOR)\s+([A-Za-z_][A-Za-z0-9_]*)\s+IN\b/i
+  ];
+  rows.forEach((line,index)=>{
+    let m=line.match(definitionPatterns[0]);
+    if(m){
+      const name=m[1], params=(m[2]||"").split(",").map(x=>x.trim()).filter(Boolean);
+      semanticState.definitions.set(name,{name,line:index,column:Math.max(0,line.indexOf(name)),kind:"function",params});
+      semanticState.functions.set(name,{name,line:index,column:Math.max(0,line.indexOf(name)),params});
+      params.forEach(p=>{const clean=p.replace(/=.*/,"").trim(); if(clean) semanticState.definitions.set(clean,{name:clean,line:index,column:Math.max(0,line.indexOf(clean)),kind:"parameter"});});
+      return;
+    }
+    m=line.match(definitionPatterns[1]);
+    if(m){
+      const name=m[1];
+      if(!SARAL_KEYWORDS.includes(name.toUpperCase())) semanticState.definitions.set(name,{name,line:index,column:Math.max(0,line.indexOf(name)),kind:"variable"});
+      return;
+    }
+    m=line.match(definitionPatterns[2]);
+    if(m && !SARAL_KEYWORDS.includes(m[1].toUpperCase())) semanticState.definitions.set(m[1],{name:m[1],line:index,column:Math.max(0,line.indexOf(m[1])),kind:"variable"});
+  });
+  const word=/[A-Za-z_][A-Za-z0-9_]*/g;
+  rows.forEach((line,index)=>{
+    let m;
+    while((m=word.exec(line))){
+      const name=m[0];
+      if(SARAL_KEYWORDS.includes(name.toUpperCase())) continue;
+      const def=semanticState.definitions.get(name);
+      const isDefinition=def && def.line===index && def.column===m.index;
+      if(!isDefinition){
+        if(!semanticState.references.has(name)) semanticState.references.set(name,[]);
+        semanticState.references.get(name).push({line:index,column:m.index});
+      }
+    }
+  });
+  semanticState.references.forEach((refs,name)=>{
+    if(semanticState.definitions.has(name)) refs.unshift({line:semanticState.definitions.get(name).line,column:semanticState.definitions.get(name).column,definition:true});
+  });
+}
+
+function semanticTokenAtCursor(){
+  const cursor=code.selectionStart||0;
+  const before=code.value.slice(0,cursor);
+  const lineStart=before.lastIndexOf("\n")+1;
+  const after=code.value.slice(cursor);
+  const left=before.slice(lineStart).match(/[A-Za-z_][A-Za-z0-9_]*$/);
+  const right=after.match(/^[A-Za-z0-9_]*/);
+  if(!left) return null;
+  const name=left[0]+(right?.[0]||"");
+  const start=cursor-left[0].length;
+  return {name,start,end:start+name.length,line:code.value.slice(0,start).split(/\r?\n/).length-1};
+}
+
+function currentCallSignature(){
+  const cursor=code.selectionStart||0;
+  const before=code.value.slice(0,cursor);
+  const m=before.match(/([A-Za-z_][A-Za-z0-9_]*)\s*\(([^()]*)$/);
+  if(!m) return null;
+  const fn=semanticState.functions.get(m[1]);
+  if(!fn) return null;
+  const args=m[2].trim() ? m[2].split(",").length : 0;
+  return {name:fn.name,params:fn.params,index:Math.max(0,args-1)};
+}
+
+function renderSignatureHint(){
+  const panel=document.getElementById("signatureHint");
+  if(!panel) return;
+  const sig=currentCallSignature();
+  semanticState.signature=sig;
+  if(!sig){panel.hidden=true;return;}
+  const body=sig.params.length ? sig.params.map((p,i)=>i===sig.index ? "<b>"+escapeHtml(p)+"</b>" : escapeHtml(p)).join(", ") : "no parameters";
+  panel.innerHTML="<b>"+escapeHtml(sig.name)+"</b>("+body+")";
+  panel.hidden=false;
+}
+
+function semanticNavigate(kind){
+  buildSemanticIndex();
+  const token=semanticTokenAtCursor();
+  if(!token) return false;
+  const name=token.name;
+  if(kind==="definition"){
+    const def=semanticState.definitions.get(name);
+    if(!def){setStatus("No definition found for "+name);return false;}
+    const pos=code.value.split(/\r?\n/).slice(0,def.line).join("\n").length+(def.line?1:0)+def.column;
+    code.focus(); code.setSelectionRange(pos,pos+name.length); code.scrollTop=Math.max(0,def.line*22-80);
+    setStatus("Definition: "+name+" • Line "+(def.line+1));
+    return true;
+  }
+  const refs=semanticState.references.get(name)||[];
+  if(!refs.length){setStatus("No references found for "+name);return false;}
+  const list=refs.map(r=>"Line "+(r.line+1)+(r.definition?" • definition":"")).join(", ");
+  openModal("References • "+name,'<p><b>'+escapeHtml(name)+"</b> is used "+refs.length+" time"+(refs.length===1?"":"s")+" in this file.</p><div class=\"reference-list\">"+refs.map((r,i)=>'<button type="button" class="reference-item" data-ref-index="'+i+'">Line '+(r.line+1)+' <small>'+ (r.definition?"definition":"reference")+'</small></button>').join("")+"</div>");
+  document.querySelectorAll("[data-ref-index]").forEach(b=>b.onclick=()=>{
+    const r=refs[Number(b.dataset.refIndex)];
+    closeModal();
+    const pos=code.value.split(/\r?\n/).slice(0,r.line).join("\n").length+(r.line?1:0)+r.column;
+    code.focus();code.setSelectionRange(pos,pos+name.length);code.scrollTop=Math.max(0,r.line*22-80);
+  });
+  setStatus(list);
+  return true;
+}
+
+function renderSemanticHover(){
+  const tip=document.getElementById("semanticHover");
+  if(!tip) return;
+  buildSemanticIndex();
+  const token=semanticTokenAtCursor();
+  const sig=currentCallSignature();
+  if(sig){
+    tip.innerHTML="<b>"+escapeHtml(sig.name)+"</b><br>"+escapeHtml(sig.params.length?"Parameters: "+sig.params.join(", "):"No parameters");
+    tip.hidden=false; return;
+  }
+  if(token && semanticState.definitions.has(token.name)){
+    const d=semanticState.definitions.get(token.name);
+    tip.innerHTML="<b>"+escapeHtml(token.name)+"</b><br>"+escapeHtml(d.kind)+" • defined on line "+(d.line+1);
+    tip.hidden=false; return;
+  }
+  tip.hidden=true;
+}
+
 function editorContext(){
+  buildSemanticIndex();
   const cursor=code.selectionStart||0;
   const before=code.value.slice(0,cursor);
   const line=before.split(/\r?\n/).pop() || "";
@@ -857,12 +994,7 @@ function editorContext(){
   const token=(line.match(/[A-Za-z_][A-Za-z0-9_]*$/)||[""])[0];
   const prefix=token.toUpperCase();
   const previous=(trimmed.slice(0,Math.max(0,trimmed.length-token.length)).trim().split(/\s+/).pop()||"").toUpperCase();
-  const identifiers=new Set();
-  const re=/\b([A-Za-z_][A-Za-z0-9_]*)\b/g;
-  for(const m of code.value.matchAll(re)){
-    const word=m[1];
-    if(!SARAL_KEYWORDS.includes(word.toUpperCase())) identifiers.add(word);
-  }
+  const identifiers=new Set([...semanticState.definitions.keys(),...semanticState.functions.keys()]);
   const objectNames=(projectState?.things||[]).map(x=>x.id).filter(Boolean);
   const candidates=[];
   if(!trimmed || /^\s*[A-Za-z_]*$/.test(line)) candidates.push(...SARAL_KEYWORDS);
@@ -871,20 +1003,23 @@ function editorContext(){
   if(/\b(DRAW)\s+[A-Za-z_]*$/i.test(line)) candidates.push("CIRCLE","RECTANGLE");
   if(/\b(POSITION|MOVE|VELOCITY|BOUNDARY)\s+[A-Za-z_]*$/i.test(line)) candidates.push(...objectNames,...identifiers);
   if(/\b(WHEN|TOUCHES|PLAYER|OBJECT)\s+[A-Za-z_]*$/i.test(line)) candidates.push(...objectNames,...identifiers);
+  if(/\b(CALL)\s+[A-Za-z_]*$/i.test(line)) candidates.push(...semanticState.functions.keys());
   candidates.push(...identifiers);
   return {cursor,line,trimmed,prefix,token,candidates:[...new Set(candidates)]};
 }
-
 function renderAutocomplete(){
   const panel=document.getElementById("autocompletePanel");
   if(!panel) return;
   const ctx=editorContext();
-  const filtered=ctx.candidates.filter(x=>!ctx.prefix || x.toUpperCase().startsWith(ctx.prefix)).slice(0,10);
+  const filtered=ctx.candidates.filter(x=>!ctx.prefix || x.toUpperCase().startsWith(ctx.prefix)).sort((a,b)=>{
+    const rank=x=>SARAL_KEYWORDS.includes(x.toUpperCase())?0:(semanticState.functions.has(x)?1:(semanticState.definitions.has(x)?2:3));
+    return rank(a)-rank(b) || a.localeCompare(b);
+  }).slice(0,12);
   autocompleteItems=filtered;
   autocompleteIndex=Math.min(autocompleteIndex,Math.max(0,filtered.length-1));
   if(!filtered.length || document.activeElement!==code){panel.hidden=true;return;}
   panel.innerHTML=filtered.map((item,i)=>{
-    const kind=SARAL_KEYWORDS.includes(item.toUpperCase())?"keyword":((projectState?.things||[]).some(x=>x.id===item)?"object":"symbol");
+    const kind=SARAL_KEYWORDS.includes(item.toUpperCase())?"keyword":(semanticState.functions.has(item)?"function":(semanticState.definitions.has(item)?"variable":((projectState?.things||[]).some(x=>x.id===item)?"object":"symbol")));
     return '<button type="button" class="autocomplete-item '+(i===autocompleteIndex?"active":"")+'" data-ac-index="'+i+'"><b>'+escapeHtml(item)+'</b><small>'+kind+'</small></button>';
   }).join("");
   panel.hidden=false;
@@ -985,10 +1120,20 @@ code.addEventListener("input", () => {
   if(debuggerState.active){ debuggerState.executable=executableLines(code.value); }
   refreshDiagnostics();
 });
-code.addEventListener("input",()=>{autocompleteIndex=0;renderAutocomplete();});
+code.addEventListener("input",()=>{buildSemanticIndex();autocompleteIndex=0;renderAutocomplete();renderSignatureHint();renderSemanticHover();});
 code.addEventListener("click",()=>renderAutocomplete());
 code.addEventListener("keydown",e=>{if(handleAutocompleteKey(e))return;});
 code.addEventListener("blur",()=>setTimeout(()=>{const p=document.getElementById("autocompletePanel");if(p)p.hidden=true;},150));
+code.addEventListener("keyup",()=>{renderSignatureHint();renderSemanticHover();});
+code.addEventListener("mouseup",()=>{renderSignatureHint();renderSemanticHover();});
+code.addEventListener("mousemove",()=>renderSemanticHover());
+code.addEventListener("keydown",e=>{
+  if(e.key==="F12"){e.preventDefault();semanticNavigate("definition");}
+  else if((e.shiftKey && e.key==="F12") || ((e.ctrlKey||e.metaKey) && e.key==="F2")){e.preventDefault();semanticNavigate("references");}
+  else if((e.ctrlKey||e.metaKey) && e.key==="Enter" && e.shiftKey){e.preventDefault();semanticNavigate("references");}
+});
+code.addEventListener("dblclick",()=>{semanticNavigate("definition");});
+
 
 
 code.addEventListener("keydown", event => {
@@ -1012,6 +1157,8 @@ window.addEventListener("keydown", event => {
 });
 window.addEventListener("keyup", event => pressed.delete(keyName(event)));
 
+document.getElementById("goDefinitionBtn")?.addEventListener("click",()=>semanticNavigate("definition"));
+document.getElementById("findReferencesBtn")?.addEventListener("click",()=>semanticNavigate("references"));
 document.getElementById("runBtn").onclick = run;
 document.getElementById("playBtn").onclick = togglePlay;
 document.getElementById("checkBtn").onclick = check;
@@ -1817,3 +1964,5 @@ document.getElementById("challengeBtn")?.addEventListener("click",()=>openWorksp
 wireStudioControls();
 applyLevel(Number(localStorage.getItem("saral-class")||7));
 applyProjectStateToTitle();
+buildSemanticIndex();
+renderSignatureHint();
