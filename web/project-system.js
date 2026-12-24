@@ -55,5 +55,12 @@
   }
   function openFile(path){const content=read(path);if(content===null)return;const code=document.getElementById("code");if(code){code.value=content;localStorage.setItem("saral-web-code",content);window.dispatchEvent(new CustomEvent("saral:file-open",{detail:{path}}));code.dispatchEvent(new Event("input",{bubbles:true}));setStatus?.("Opened "+path)}}
   function showPackages(){const rows=Object.entries(stdlib).map(([n,v])=>'<div class="pkg-row"><b>'+n+'</b><span>standard '+v.version+'</span><small>'+v.api.slice(0,4).join(" · ")+'</small><button data-pkg="'+n+'">USE</button></div>').join("");openModal?.("SARAL Packages",'<div class="package-list">'+rows+'</div><div class="modal-actions"><button class="btn light" id="pkgDone">Done</button></div>');document.querySelectorAll("[data-pkg]").forEach(b=>b.onclick=()=>{const n=b.dataset.pkg;code.value="USE "+n+"\n"+code.value;code.dispatchEvent(new Event("input",{bubbles:true}));setStatus?.("Added USE "+n)});document.getElementById("pkgDone")?.addEventListener("click",()=>closeModal?.())}
-  window.SaralProjectSystem={files,list,create,write,remove,rename,read,resolve,stdlib,installPackage,importAsset,assetData,rewriteAssets,mount,openFile,showPackages,save};
+  function showAssets(){
+    const rows=Object.entries(assets).map(([path,a])=>'<div class="pkg-row"><b>'+escapeHtml(a.name)+'</b><span>'+escapeHtml(a.type||"asset")+'</span><small>'+Math.round((a.size||0)/1024)+' KB</small><button data-remove-asset="'+escapeHtml(path)+'">Remove</button></div>').join("")||'<div class="debug-empty">No assets imported yet.</div>';
+    openModal?.("SARAL Assets",'<div class="package-list">'+rows+'</div><div class="modal-actions"><button class="btn play" id="assetUploadNow">＋ Import Asset</button><button class="btn light" id="assetDone">Done</button></div>');
+    document.getElementById("assetUploadNow")?.addEventListener("click",()=>document.getElementById("psAssetInput")?.click());
+    document.querySelectorAll("[data-remove-asset]").forEach(b=>b.onclick=()=>{delete assets[b.dataset.removeAsset];save();showAssets()});
+    document.getElementById("assetDone")?.addEventListener("click",()=>closeModal?.());
+  }
+  window.SaralProjectSystem={files,list,create,write,remove,rename,read,resolve,stdlib,installPackage,importAsset,assetData,rewriteAssets,mount,openFile,showPackages,showAssets,save};
 })();
