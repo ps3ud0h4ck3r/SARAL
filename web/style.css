@@ -302,3 +302,10 @@ body.motion-ready{
 .watch-add button,.watch-row button{border:0;border-radius:7px;background:rgba(255,255,255,.09);color:inherit;padding:6px 8px;cursor:pointer}
 .inspect-variable{width:100%;text-align:left;cursor:pointer}
 .watch-row code{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:45%}
+
+.debug-row.breakpoint-row{display:flex;align-items:center;gap:6px;padding:0}
+.debug-row.breakpoint-row>button:first-child{flex:1;text-align:left;background:transparent;border:0;color:inherit;padding:10px;cursor:pointer}
+.debug-row.breakpoint-row .bp-config{border:0;background:transparent;color:inherit;opacity:.7;cursor:pointer;padding:8px}
+.debug-row.breakpoint-row small{opacity:.65}
+.debug-toggle{display:inline-flex;align-items:center;gap:6px;font-size:12px;white-space:nowrap;opacity:.9}
+.debug-toggle input{accent-color:currentColor}
