@@ -320,3 +320,18 @@ body.motion-ready{
 .inline-values{position:absolute;inset:0 0 0 58px;pointer-events:none;overflow:hidden;z-index:2;font:12px/1.55 ui-monospace,monospace;padding-top:9px}
 .inline-debug-row{position:absolute;right:12px;white-space:nowrap}.inline-debug-value{padding:3px 7px;border-radius:999px;background:rgba(55,45,120,.8);backdrop-filter:blur(7px)}
 .editor{position:relative}.editor textarea{background:transparent;position:relative;z-index:1}
+
+
+/* Debugger Items 12-13: call-frame locals and VM memory */
+.debug-frame{margin:5px 0}
+.debug-frame summary{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.debug-frame summary small{color:#8e89a5}
+.debug-memory-panel{margin-top:1px;padding:10px;background:rgba(8,12,32,.72);border-top:1px solid rgba(255,255,255,.08)}
+.debug-memory{display:flex;flex-direction:column;gap:6px}
+.debug-memory-summary{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
+.debug-memory-summary span,.debug-memory-grid div{padding:8px;border-radius:9px;background:rgba(255,255,255,.045);font-size:10px;color:#aaa7c7}
+.debug-memory-summary b,.debug-memory-grid b{display:block;color:#fff;font-size:12px;margin-top:2px}
+.debug-memory-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
+@media(max-width:800px){
+  .debug-memory-summary,.debug-memory-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
