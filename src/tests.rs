@@ -609,9 +609,9 @@ fn phase12_debug_options_are_available() {
 
 #[test]
 fn source_lines_follow_nested_statements_into_bytecode() {
-    let source = "REPEAT 2 TIMES:\n    SHOW \"outer\"\n    IF TRUE:\n        SHOW \"inner\"\n";
+    let source = "REPEAT 2 TIMES:\n    SHOW \"outer\"\n\n# keep this physical line\n    IF TRUE:\n        SHOW \"inner\"\n";
     let ast = parser::parse(&lexer::lex(source)).expect("program should parse");
-    assert_eq!(ast.statement_lines, vec![1, 2, 3, 4]);
+    assert_eq!(ast.statement_lines, vec![1, 2, 5, 6]);
 
     let ir = lower::lower(&ast);
     assert_eq!(ir.instruction_lines.len(), ir.instructions.len());
