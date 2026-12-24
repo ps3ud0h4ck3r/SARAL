@@ -169,6 +169,12 @@ function debugStart() {
   debuggerState.executable=executableLines(code.value);
   debuggerState.line=debuggerState.executable[0]?.i || 0;
   debuggerState.lastRunOutput="";
+  try {
+    const program=JSON.parse(debug_program(code.value));
+    debuggerState.instructions=program.instructions || [];
+  } catch {
+    debuggerState.instructions=[];
+  }
   debuggerState.pcBreakpoints=new Set([...debuggerState.breakpoints].map(debugLineToPc).filter(Number.isInteger));
   const keys=[...new Set([...pressed,...touchKeys])].join(",");
   applyDebugState(debug_start(code.value, keys));
