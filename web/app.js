@@ -846,8 +846,6 @@ function renderDiagnosticPanel(){
   });
 }
 function check() {
-  refreshDiagnostics();
-
   const result = check_source(code.value);
   refreshDiagnostics();
   show(result);
