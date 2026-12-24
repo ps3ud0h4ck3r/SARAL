@@ -44,7 +44,6 @@ fn compile_internal(source: &str) -> Result<bytecode::Program, String> {
 }
 
 #[derive(Clone)]
-#[derive(Clone)]
 struct GameObject {
     kind: String,
     x: f64,
@@ -188,12 +187,25 @@ fn debug_source_map(_source: &str, program: &bytecode::Program) -> Vec<usize> {
 fn debug_state_json(session: &DebugSession, breakpoint_hit: bool) -> String {
     let instruction = session.program.instructions.get(session.pc).map(|i| i.to_string()).unwrap_or_else(|| "<halted>".into());
     let source_line = session.source_lines.get(session.pc).copied().unwrap_or(0);
-    let stack = session.vm.calls.iter().rev().map(|f| {
-        serde_json::json!({"return_pc": f.return_pc, "bindings": f.bindings.iter().map(|(n,v)| (n.clone(), v.as_ref().map(|x| x.to_string()))).collect::<std::collections::HashMap<_,_>>()})
+    let stack = session.vm.calls.iter().rev().enumerate().map(|(index,f)| {
+        let locals = f.bindings.iter().map(|(name,value)| {
+            (name.clone(), value.as_ref().map(debug_value_json).unwrap_or_else(|| serde_json::json!({"type":"unbound","value":"<unbound>"})))
+        }).collect::<std::collections::HashMap<_,_>>();
+        serde_json::json!({"index": index, "return_pc": f.return_pc, "locals": locals})
     }).collect::<Vec<_>>();
     let temporaries = session.vm.temps.iter().map(|(k,v)| (k.to_string(), debug_value_json(v))).collect::<std::collections::HashMap<_,_>>();
     let variables = session.vm.vars.iter().map(|(k,v)| (k.clone(), debug_value_json(v))).collect::<std::collections::HashMap<_,_>>();
     let objects = session.vm.objects.iter().map(|(name,o)| (name.clone(), serde_json::json!({"type":"object","kind":o.kind,"x":o.x,"y":o.y,"vx":o.vx,"vy":o.vy,"sprite":o.sprite}))).collect::<std::collections::HashMap<_,_>>();
+    let memory = serde_json::json!({
+        "variables": variables,
+        "temporaries": temporaries,
+        "call_frames": stack,
+        "objects": objects,
+        "score": session.vm.score,
+        "lives": session.vm.lives,
+        "output_bytes": session.vm.output.len(),
+        "rng_state": session.vm.rng
+    });
     serde_json::json!({
         "pc": session.pc,
         "line": source_line,
@@ -204,6 +216,7 @@ fn debug_state_json(session: &DebugSession, breakpoint_hit: bool) -> String {
         "variables": variables,
         "temporaries": temporaries,
         "stack": stack,
+        "memory": memory,
         "output": session.vm.output,
         "score": session.vm.score,
         "lives": session.vm.lives,
