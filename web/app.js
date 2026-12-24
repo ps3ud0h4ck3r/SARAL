@@ -779,7 +779,7 @@ function execute(source) {
 function run() {
   const ok = execute(code.value);
   setStatus(ok ? "Ran successfully" : "Run failed");
-  localStorage.setItem("saral-web-code", code.value);
+  localStorage.setItem("saral-web-code", code.value); if(window.SaralProjectSystem && activeProjectFile) window.SaralProjectSystem.write(activeProjectFile,code.value);
 }
 
 function play(timestamp = 0) {
@@ -1198,19 +1198,21 @@ function renderDiagnosticPanel(){
     code.scrollTop=Math.max(0,line*20-100);
   });
 }
-function resolveProjectSource(source) { try { return window.SaralProjectSystem?.rewriteAssets(window.SaralProjectSystem?.resolve(source) || source) || source; } catch (e) { return "SHOW \"Project error: "+String(e.message||e)+"\""; } }
+function resolveProjectSource(source) { const system=window.SaralProjectSystem; if(!system)return source; return system.rewriteAssets(system.resolve(source)||source); }
 
 function check() {
-  const result = check_source(resolveProjectSource(code.value));
-  refreshDiagnostics();
-  show(result);
-  setStatus(result === "OK" ? "Valid SARAL" : "Needs attention");
+  try {
+    const result = check_source(resolveProjectSource(code.value));
+    refreshDiagnostics(); show(result);
+    setStatus(result === "OK" ? "Valid SARAL" : "Needs attention");
+  } catch(error) { show(String(error.message||error)); setStatus("Project error"); }
 }
 
 function compile() {
-  const result = compile_source(resolveProjectSource(code.value));
-  show(result);
-  setStatus(result.startsWith("OK") ? "Compiled" : "Compile error");
+  try {
+    const result = compile_source(resolveProjectSource(code.value));
+    show(result); setStatus(result.startsWith("OK") ? "Compiled" : "Compile error");
+  } catch(error) { show(String(error.message||error)); setStatus("Project error"); }
 }
 
 code.addEventListener("input", () => {
@@ -1342,6 +1344,7 @@ const defaultProject = {
 };
 
 let projectState = JSON.parse(localStorage.getItem("saral-project-state") || "null") || structuredClone(defaultProject);
+let activeProjectFile = "main.srl";
 
 function saveProjectState() {
   localStorage.setItem("saral-project-state", JSON.stringify(projectState));
@@ -1886,7 +1889,7 @@ function initProjectSystemUI() {
   if(host && window.SaralProjectSystem) window.SaralProjectSystem.mount(host);
   document.getElementById("filesBtn")?.addEventListener("click",()=>document.getElementById("projectFilesCard")?.scrollIntoView({behavior:"smooth",block:"center"}));
   document.getElementById("assetsBtn")?.addEventListener("click",()=>window.SaralProjectSystem?.showAssets());
-  window.addEventListener("saral:file-open",e=>{ if(e.detail?.path) setStatus("Editing "+e.detail.path); });
+  window.addEventListener("saral:file-open",e=>{ if(e.detail?.path){ activeProjectFile=e.detail.path; setStatus("Editing "+e.detail.path); } });
 }
 
 function initMotionSystem() {
