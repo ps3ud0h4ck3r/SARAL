@@ -251,11 +251,13 @@ pub fn debug_continue(breakpoints: &str) -> String {
             return serde_json::json!({"halted":true,"paused":false,"error":"No active debug session."}).to_string();
         };
         let mut hit = false;
+        let mut first_check = true;
         while !session.halted && session.pc < session.program.instructions.len() {
-            if pcs.contains(&session.pc) && session.steps > 0 {
+            if pcs.contains(&session.pc) && session.steps > 0 && !first_check {
                 hit = true;
                 break;
             }
+            first_check = false;
             if session.steps >= 2_000_000 {
                 session.halted = true;
                 session.last_error = Some("Execution stopped after 2,000,000 instructions. Check for an infinite loop.".into());
