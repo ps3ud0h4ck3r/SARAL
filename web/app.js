@@ -76,9 +76,15 @@ function executableLines(source) {
     .filter(x=>x.text && !x.text.startsWith("//") && !x.text.startsWith("#"));
 }
 
+function debugLineToPcs(line) {
+  return debuggerState.instructions
+    .filter(x => Number(x.line) === Number(line) + 1)
+    .map(x => Number(x.pc))
+    .filter(Number.isInteger);
+}
+
 function debugLineToPc(line) {
-  const exact = debuggerState.instructions.find(x => Number(x.line) === Number(line) + 1);
-  return exact ? exact.pc : null;
+  return debugLineToPcs(line)[0] ?? null;
 }
 
 function debugPcToLine(pc) {
@@ -119,7 +125,10 @@ function renderDebugger() {
     : "Ready to debug";
   const bp=[...debuggerState.breakpoints].sort((x,y)=>x-y);
   document.getElementById("breakpointList").innerHTML = bp.length
-    ? bp.map(n=>'<button class="debug-row breakpoint-row" data-debug-line="'+n+'">● Line '+(n+1)+' → PC '+(debugLineToPc(n) ?? "?")+'</button>').join("")
+    ? bp.map(n=>{
+    const pcs=debugLineToPcs(n);
+    return '<button class="debug-row breakpoint-row" data-debug-line="'+n+'">● Line '+(n+1)+' → PC '+(pcs.length ? pcs.join(", ") : "?")+'</button>';
+  }).join("")
     : '<div class="debug-empty">Click a line number to add a breakpoint.</div>';
   const vars=Object.entries(debuggerState.variables||{});
   const temps=Object.entries(debuggerState.temporaries||{});
@@ -148,8 +157,7 @@ function renderDebugger() {
   document.querySelectorAll("#breakpointList [data-debug-line]").forEach(b=>b.onclick=()=>{
     const n=Number(b.dataset.debugLine);
     debuggerState.breakpoints.delete(n);
-    const pc=debugLineToPc(n);
-    if(pc!==null) debuggerState.pcBreakpoints.delete(pc);
+    for(const pc of debugLineToPcs(n)) debuggerState.pcBreakpoints.delete(pc);
     renderDebugger(); renderDebugGutter();
   });
   renderDebugGutter();
@@ -166,12 +174,10 @@ function renderDebugGutter() {
     const n=Number(b.dataset.debugLine);
     if(debuggerState.breakpoints.has(n)){
       debuggerState.breakpoints.delete(n);
-      const pc=debugLineToPc(n);
-      if(pc!==null) debuggerState.pcBreakpoints.delete(pc);
+      for(const pc of debugLineToPcs(n)) debuggerState.pcBreakpoints.delete(pc);
     } else {
       debuggerState.breakpoints.add(n);
-      const pc=debugLineToPc(n);
-      if(pc!==null) debuggerState.pcBreakpoints.add(pc);
+      for(const pc of debugLineToPcs(n)) debuggerState.pcBreakpoints.add(pc);
     }
     renderDebugGutter(); renderDebugger();
   });
@@ -189,7 +195,9 @@ function debugStart() {
   } catch {
     debuggerState.instructions=[];
   }
-  debuggerState.pcBreakpoints=new Set([...debuggerState.breakpoints].map(debugLineToPc).filter(Number.isInteger));
+  debuggerState.pcBreakpoints=new Set(
+    [...debuggerState.breakpoints].flatMap(debugLineToPcs)
+  );
   const keys=[...new Set([...pressed,...touchKeys])].join(",");
   applyDebugState(debug_start(code.value, keys));
   setStatus(debuggerState.error ? "Debugger error" : "Debugger started at PC "+debuggerState.pc);
