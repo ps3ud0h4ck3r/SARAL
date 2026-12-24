@@ -71,8 +71,8 @@
         </section>
 
         <section class="card editor-card">
-          <div class="editor-head"><span>main.srl</span><span id="status">Ready</span><div><button id="debugBtn">🐞 Debug</button><button id="checkBtn">Check</button><button id="compileBtn">Build</button><button id="runBtn">Run</button></div></div>
-          <div class="editor"><div id="lines"></div><textarea id="code" spellcheck="false" aria-label="SARAL code"></textarea><div id="inlineValues" class="inline-values" aria-hidden="true"></div><div id="autocompletePanel" class="autocomplete-panel" hidden></div></div>
+          <div class="editor-head"><span>main.srl</span><span id="status">Ready</span><div class="editor-intelligence"><button id="goDefinitionBtn" title="F12">Definition</button><button id="findReferencesBtn" title="Shift+F12">References</button><button id="debugBtn">🐞 Debug</button><button id="checkBtn">Check</button><button id="compileBtn">Build</button><button id="runBtn">Run</button></div></div>
+          <div class="editor"><div id="lines"></div><textarea id="code" spellcheck="false" aria-label="SARAL code"></textarea><div id="signatureHint" class="signature-hint" hidden></div><div id="semanticHover" class="semantic-hover" hidden></div><div id="inlineValues" class="inline-values" aria-hidden="true"></div><div id="autocompletePanel" class="autocomplete-panel" hidden></div></div>
           <div id="diagnosticPanel" class="diagnostic-panel" hidden></div>
           <div class="output"><div class="output-head">Console <button id="clearBtn">Clear</button></div><pre id="output">SARAL compiler loading...</pre></div>
           <div class="debugger-panel" id="debuggerPanel" hidden>
