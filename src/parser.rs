@@ -2,17 +2,18 @@ use crate::ast::{BinaryOperator, Event, Expr, Program, Statement};
 use crate::lexer::Token;
 
 pub fn parse(tokens: &[Token]) -> Result<Program, String> {
-    let mut parser = Parser { tokens, current: 0 };
+    let mut parser = Parser { tokens, current: 0, statement_lines: Vec::new() };
     let statements = parser.parse_statements(false)?;
     if !parser.is_at_end() {
         return Err(format!("Unexpected token: {:?}", parser.peek()));
     }
-    Ok(Program { statements })
+    Ok(Program { statements, statement_lines: parser.statement_lines })
 }
 
 struct Parser<'a> {
     tokens: &'a [Token],
     current: usize,
+    statement_lines: Vec<usize>,
 }
 
 impl<'a> Parser<'a> {
@@ -35,6 +36,7 @@ impl<'a> Parser<'a> {
     }
 
     fn parse_statement(&mut self) -> Result<Statement, String> {
+        self.statement_lines.push(self.current_line());
         match self.advance() {
             Token::Show => Ok(Statement::Show(self.parse_expression(0)?)),
             Token::Set => {
@@ -503,6 +505,13 @@ impl<'a> Parser<'a> {
             return Err("SOLVE supports one variable per equation".into());
         }
         Ok(Statement::Solve { variable, a, b, c, d })
+    }
+
+    fn current_line(&self) -> usize {
+        1 + self.tokens[..self.current.min(self.tokens.len())]
+            .iter()
+            .filter(|token| matches!(token, Token::Newline))
+            .count()
     }
 
     fn skip_newlines(&mut self) {
