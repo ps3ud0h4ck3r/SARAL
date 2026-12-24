@@ -205,6 +205,8 @@ function renderDebugger() {
     configureDebugBreakpoint(Number(b.dataset.configLine));
   });
   renderDebugGutter();
+  renderAdvancedDebuggerInspector();
+  renderInlineDebugValues();
 }
 
 function renderDebugGutter() {
