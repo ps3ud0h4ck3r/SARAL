@@ -328,7 +328,7 @@ function debugLogpoint(line) {
   const cfg = debugBreakpointConfig(line);
   if (cfg.type !== "logpoint") return;
   let message = cfg.logMessage || "Breakpoint at line " + (line + 1);
-  message = message.replace(/\\{([^}]+)\\}/g, (_, expr) => {
+  message = message.replace(/\{([^}]+)\}/g, (_, expr) => {
     try {
       const result = JSON.parse(debug_evaluate(expr));
       return result.ok ? result.value : "<error>";
@@ -399,6 +399,11 @@ function debugRunToCursor() {
   setStatus(debuggerState.error ? "Runtime error" : debuggerState.halted ? "Program halted" : "Run to cursor");
   renderDebugger();
 }
+
+document.getElementById("debugBreakExceptions")?.addEventListener("change", e => {
+  debuggerState.breakOnExceptions = !!e.target.checked;
+  renderDebugger();
+});
 
 function debugSource() {
   debuggerState.active=true;
