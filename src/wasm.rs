@@ -53,6 +53,7 @@ struct Vm {
     score: f64,
     lives: f64,
 }
+#[derive(Clone)]
 struct Frame { return_pc: usize, bindings: Vec<(String, Option<Value>)> }
 
 
@@ -307,10 +308,9 @@ pub fn debug_evaluate(expression: &str) -> String {
                 break eval_vm.vars.get("__SARAL_DEBUG_WATCH").cloned();
             }
             match step_vm(&program, &mut eval_vm, &mut local_pc, &session.pressed_keys) {
-                Ok(true) => break session.vm.vars.get("__SARAL_DEBUG_WATCH").cloned(),
+                Ok(true) => break eval_vm.vars.get("__SARAL_DEBUG_WATCH").cloned(),
                 Ok(false) => continue,
                 Err(e) => break {
-                    eval_vm.vars.remove("__SARAL_DEBUG_WATCH");
                     eval_vm.vars.remove("__SARAL_DEBUG_WATCH");
                     return debug_error(e);
                 }
