@@ -821,6 +821,124 @@ async function boot() {
   }
 }
 
+
+const SARAL_KEYWORDS = [
+  "SHOW","SET","ASK","CALCULATE","SOLVE","GRAPH","CLEAR","WAIT","SPRITE","BACKGROUND","SOUND","MUSIC",
+  "STOP","QUIZ","QUESTION","OPTIONS","ANSWER","POINTS","TIMER","RANDOMIZE","FLASHCARD","BOT","USER",
+  "SAYS","REPLY","REMEMBER","LESSON","WHEN","START","UPDATE","CLICKED","EMIT","SCENE","DRAW","CIRCLE",
+  "RECTANGLE","GAME","PLAYER","OBJECT","POSITION","VELOCITY","BOUNDARY","SCORE","LIVES","GAMEOVER",
+  "RESTART","MOVE","CALL","FUNCTION","REPEAT","TIMES","IF","ELSE","TRUE","FALSE","IN","FOR"
+];
+const SARAL_CONTEXT = {
+  DRAW:["CIRCLE","RECTANGLE"],
+  POSITION:["AT"],
+  MOVE:["TO"],
+  VELOCITY:["AT"],
+  BOUNDARY:["MIN_X","MAX_X","MIN_Y","MAX_Y"],
+  KEY:["PRESSED"],
+  WHEN:["START","UPDATE","CLICKED","TIMER","USER"],
+  USER:["SAYS"],
+  STOP:["MUSIC"],
+  CLEAR:["SCREEN"],
+  GAME:["OVER"],
+  IF:["TRUE","FALSE"],
+  REPEAT:["TIMES"],
+  FUNCTION:["RETURN"],
+  SCENE:["WITH"]
+};
+let autocompleteIndex=0;
+let autocompleteItems=[];
+
+function editorContext(){
+  const cursor=code.selectionStart||0;
+  const before=code.value.slice(0,cursor);
+  const line=before.split(/\r?\n/).pop() || "";
+  const trimmed=line.trim();
+  const token=(line.match(/[A-Za-z_][A-Za-z0-9_]*$/)||[""])[0];
+  const prefix=token.toUpperCase();
+  const previous=(trimmed.slice(0,Math.max(0,trimmed.length-token.length)).trim().split(/\s+/).pop()||"").toUpperCase();
+  const identifiers=new Set();
+  const re=/\\b([A-Za-z_][A-Za-z0-9_]*)\\b/g;
+  for(const m of code.value.matchAll(re)){
+    const word=m[1];
+    if(!SARAL_KEYWORDS.includes(word.toUpperCase())) identifiers.add(word);
+  }
+  const objectNames=(projectState?.things||[]).map(x=>x.id).filter(Boolean);
+  const candidates=[];
+  if(!trimmed || /^\\s*[A-Za-z_]*$/.test(line)) candidates.push(...SARAL_KEYWORDS);
+  const contextList=SARAL_CONTEXT[previous] || SARAL_CONTEXT[trimmed.split(/\\s+/)[0]?.toUpperCase()];
+  if(contextList) candidates.push(...contextList);
+  if(/\\b(DRAW)\\s+[A-Za-z_]*$/i.test(line)) candidates.push("CIRCLE","RECTANGLE");
+  if(/\\b(POSITION|MOVE|VELOCITY|BOUNDARY)\\s+[A-Za-z_]*$/i.test(line)) candidates.push(...objectNames,...identifiers);
+  if(/\\b(WHEN|TOUCHES|PLAYER|OBJECT)\\s+[A-Za-z_]*$/i.test(line)) candidates.push(...objectNames,...identifiers);
+  candidates.push(...identifiers);
+  return {cursor,line,trimmed,prefix,token,candidates:[...new Set(candidates)]};
+}
+
+function renderAutocomplete(){
+  const panel=document.getElementById("autocompletePanel");
+  if(!panel) return;
+  const ctx=editorContext();
+  const filtered=ctx.candidates.filter(x=>!ctx.prefix || x.toUpperCase().startsWith(ctx.prefix)).slice(0,10);
+  autocompleteItems=filtered;
+  autocompleteIndex=Math.min(autocompleteIndex,Math.max(0,filtered.length-1));
+  if(!filtered.length || document.activeElement!==code){panel.hidden=true;return;}
+  panel.innerHTML=filtered.map((item,i)=>{
+    const kind=SARAL_KEYWORDS.includes(item.toUpperCase())?"keyword":((projectState?.things||[]).some(x=>x.id===item)?"object":"symbol");
+    return '<button type="button" class="autocomplete-item '+(i===autocompleteIndex?"active":"")+'" data-ac-index="'+i+'"><b>'+escapeHtml(item)+'</b><small>'+kind+'</small></button>';
+  }).join("");
+  panel.hidden=false;
+  panel.querySelectorAll("[data-ac-index]").forEach(b=>b.onclick=()=>{
+    insertAutocomplete(autocompleteItems[Number(b.dataset.acIndex)]);
+  });
+}
+
+function insertAutocomplete(value){
+  const ctx=editorContext();
+  if(!value) return;
+  const start=ctx.cursor-ctx.token.length;
+  code.value=code.value.slice(0,start)+value+code.value.slice(ctx.cursor);
+  code.selectionStart=code.selectionEnd=start+value.length;
+  localStorage.setItem("saral-web-code",code.value);
+  refreshDiagnostics();
+  renderAutocomplete();
+  code.focus();
+}
+
+function handleAutocompleteKey(e){
+  if(document.getElementById("autocompletePanel")?.hidden) return false;
+  if(e.key==="ArrowDown"){e.preventDefault();autocompleteIndex=(autocompleteIndex+1)%autocompleteItems.length;renderAutocomplete();return true;}
+  if(e.key==="ArrowUp"){e.preventDefault();autocompleteIndex=(autocompleteIndex-1+autocompleteItems.length)%autocompleteItems.length;renderAutocomplete();return true;}
+  if(e.key==="Enter" || e.key==="Tab"){
+    if(autocompleteItems.length){e.preventDefault();insertAutocomplete(autocompleteItems[autocompleteIndex]);return true;}
+  }
+  if(e.key==="Escape"){document.getElementById("autocompletePanel").hidden=true;return true;}
+  return false;
+}
+
+function diagnosticQuickFix(d){
+  const lineIndex=Math.max(0,Number(d.line||1)-1);
+  const sourceLines=code.value.split(/\r?\n/);
+  const line=sourceLines[lineIndex]??"";
+  let fixed=null;
+  if(d.code==="S1001"){
+    const content=line.trimStart();
+    const indent=(line.length-content.length);
+    const target=Math.round(indent/4)*4;
+    fixed=" ".repeat(target)+content;
+  } else if(d.code==="S1002"){
+    fixed=line.replace(/\t/g,"    ");
+  } else if(d.code==="S2001" && !line.trimEnd().endsWith('"')){
+    fixed=line+'"';
+  } else if(d.code==="S2002"){
+    fixed=line.replace(/(\\d+)\\.\\d+\\./g,"$1.");
+  } else if(d.code==="S2003"){
+    const col=Math.max(0,Number(d.column||1)-1);
+    fixed=line.slice(0,col)+line.slice(col+1);
+  }
+  return fixed===null?null:()=>{sourceLines[lineIndex]=fixed;code.value=sourceLines.join("\n");localStorage.setItem("saral-web-code",code.value);refreshDiagnostics();lineNumbers();code.focus();};
+}
+
 function refreshDiagnostics(){
   try{
     const result=JSON.parse(diagnostics(code.value));
@@ -836,7 +954,11 @@ function renderDiagnosticPanel(){
   if(!host) return;
   const items=debuggerState.diagnostics||[];
   host.hidden=!items.length;
-  host.innerHTML=items.map(d=>'<button type="button" class="diagnostic-item '+escapeHtml(d.severity||"error")+'" data-diagnostic-line="'+Number(d.line)+'"><b>'+escapeHtml(d.severity==="warning"?"Warning":"Error")+' '+escapeHtml(d.code||"")+'</b><span>Line '+Number(d.line)+', column '+Number(d.column)+'</span><small>'+escapeHtml(d.message||"")+'</small></button>').join("");
+  host.innerHTML=items.map((d,i)=>{
+    const fix=diagnosticQuickFix(d);
+    return '<div class="diagnostic-item '+escapeHtml(d.severity||"error")+'"><button type="button" class="diagnostic-main" data-diagnostic-line="'+Number(d.line)+'"><b>'+escapeHtml(d.severity==="warning"?"Warning":"Error")+' '+escapeHtml(d.code||"")+'</b><span>Line '+Number(d.line)+', column '+Number(d.column)+'</span><small>'+escapeHtml(d.message||"")+'</small></button>'+(fix?'<button type="button" class="diagnostic-fix" data-fix-index="'+i+'">Quick Fix</button>':"")+'</div>';
+  }).join("");
+  host.querySelectorAll("[data-fix-index]").forEach(b=>b.onclick=e=>{e.stopPropagation();const d=items[Number(b.dataset.fixIndex)];const fix=diagnosticQuickFix(d);if(fix)fix();});
   host.querySelectorAll("[data-diagnostic-line]").forEach(b=>b.onclick=()=>{
     const line=Number(b.dataset.diagnosticLine)-1;
     const text=code.value.split(/\r?\n/).slice(0,line).join("\n");
@@ -863,6 +985,11 @@ code.addEventListener("input", () => {
   if(debuggerState.active){ debuggerState.executable=executableLines(code.value); }
   refreshDiagnostics();
 });
+code.addEventListener("input",()=>{autocompleteIndex=0;renderAutocomplete();});
+code.addEventListener("click",()=>renderAutocomplete());
+code.addEventListener("keydown",e=>{if(handleAutocompleteKey(e))return;});
+code.addEventListener("blur",()=>setTimeout(()=>{const p=document.getElementById("autocompletePanel");if(p)p.hidden=true;},150));
+
 
 code.addEventListener("keydown", event => {
   if (event.key === "Tab") {
