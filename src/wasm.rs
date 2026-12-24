@@ -354,6 +354,51 @@ pub fn debug_evaluate(expression: &str) -> String {
 }
 
 #[wasm_bindgen]
+pub fn debug_set_variable(name: &str, expression: &str) -> String {
+    let name = name.trim();
+    let expression = expression.trim();
+    if name.is_empty() || expression.is_empty() {
+        return debug_error("Variable name and value are required.");
+    }
+    if !name.chars().all(|c| c.is_ascii_alphanumeric() || c == '_') {
+        return debug_error("Only simple variable names can be edited.");
+    }
+    DEBUG_SESSION.with(|slot| {
+        let mut slot = slot.borrow_mut();
+        let Some(session) = slot.as_mut() else {
+            return debug_error("No active debug session.");
+        };
+        if session.halted || session.pc >= session.program.instructions.len() {
+            return debug_error("The debug session is not paused.");
+        }
+        let source = format!("{} = {}", name, expression);
+        let Ok(program) = compile_internal(&source) else {
+            return debug_error("Could not parse that value.");
+        };
+        let mut pc = 0usize;
+        loop {
+            if pc >= program.instructions.len() {
+                break;
+            }
+            match step_vm(&program, &mut session.vm, &mut pc, &session.pressed_keys) {
+                Ok(true) => break,
+                Ok(false) => continue,
+                Err(e) => return debug_error(e),
+            }
+        }
+        match session.vm.vars.get(name) {
+            Some(value) => serde_json::json!({
+                "ok": true,
+                "name": name,
+                "type": debug_value_type(value),
+                "value": value.to_string()
+            }).to_string(),
+            None => debug_error("Variable was not created or could not be assigned.")
+        }
+    })
+}
+
+#[wasm_bindgen]
 pub fn debug_step() -> String {
     DEBUG_SESSION.with(|slot| {
         let mut slot = slot.borrow_mut();
