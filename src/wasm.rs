@@ -43,6 +43,7 @@ fn compile_internal(source: &str) -> Result<bytecode::Program, String> {
     bytecode::compile(&ir).map_err(|e| format!("Bytecode error: {}", e))
 }
 
+#[derive(Clone)]
 struct Vm {
     vars: HashMap<String, Value>,
     temps: HashMap<usize, Value>,
@@ -177,8 +178,9 @@ fn debug_state_json(session: &DebugSession, breakpoint_hit: bool) -> String {
     let stack = session.vm.calls.iter().rev().map(|f| {
         serde_json::json!({"return_pc": f.return_pc, "bindings": f.bindings.iter().map(|(n,v)| (n.clone(), v.as_ref().map(|x| x.to_string()))).collect::<std::collections::HashMap<_,_>>()})
     }).collect::<Vec<_>>();
-    let temporaries = session.vm.temps.iter().map(|(k,v)| (k.to_string(), serde_json::json!({"type": debug_value_type(v), "value": v.to_string()}))).collect::<std::collections::HashMap<_,_>>();
-    let variables = session.vm.vars.iter().map(|(k,v)| (k.clone(), serde_json::json!({"type": debug_value_type(v), "value": v.to_string()}))).collect::<std::collections::HashMap<_,_>>();
+    let temporaries = session.vm.temps.iter().map(|(k,v)| (k.to_string(), debug_value_json(v))).collect::<std::collections::HashMap<_,_>>();
+    let variables = session.vm.vars.iter().map(|(k,v)| (k.clone(), debug_value_json(v))).collect::<std::collections::HashMap<_,_>>();
+    let objects = debug_objects_from_output(&session.vm.output);
     serde_json::json!({
         "pc": session.pc,
         "line": source_line,
@@ -192,6 +194,7 @@ fn debug_state_json(session: &DebugSession, breakpoint_hit: bool) -> String {
         "output": session.vm.output,
         "score": session.vm.score,
         "lives": session.vm.lives,
+        "objects": objects,
         "breakpoint_hit": breakpoint_hit,
         "error": session.last_error
     }).to_string()
@@ -224,6 +227,50 @@ pub fn debug_start(source: &str, keys: &str) -> String {
 }
 
 #[cfg(target_arch = "wasm32")]
+fn debug_value_json(value: &Value) -> serde_json::Value {
+    match value {
+        Value::String(v) => serde_json::json!({"type":"string","value":v}),
+        Value::Number(v) => serde_json::json!({"type":"number","value":v}),
+        Value::Boolean(v) => serde_json::json!({"type":"boolean","value":v}),
+        Value::List(values) => serde_json::json!({"type":"list","value":values.iter().map(debug_value_json).collect::<Vec<_>>()})
+    }
+}
+
+#[cfg(target_arch = "wasm32")]
+fn debug_objects_from_output(output: &str) -> std::collections::HashMap<String, serde_json::Value> {
+    let mut objects = std::collections::HashMap::new();
+    for line in output.lines() {
+        let parts: Vec<&str> = line.split('|').collect();
+        match parts.first().copied().unwrap_or("") {
+            "@PLAYER" | "@OBJECT" => if let Some(name)=parts.get(1) {
+                let e=objects.entry((*name).to_string()).or_insert_with(|| serde_json::json!({}));
+                if let Some(m)=e.as_object_mut() { m.insert("kind".into(), serde_json::json!(if parts[0]=="@PLAYER" {"player"} else {"object"})); }
+            },
+            "@POSITION" | "@MOVE" => if parts.len()>=4 {
+                let e=objects.entry(parts[1].to_string()).or_insert_with(|| serde_json::json!({}));
+                if let Some(m)=e.as_object_mut() {
+                    m.insert("x".into(),serde_json::json!(parts[2].parse::<f64>().unwrap_or(0.0)));
+                    m.insert("y".into(),serde_json::json!(parts[3].parse::<f64>().unwrap_or(0.0)));
+                }
+            },
+            "@VELOCITY" => if parts.len()>=4 {
+                let e=objects.entry(parts[1].to_string()).or_insert_with(|| serde_json::json!({}));
+                if let Some(m)=e.as_object_mut() {
+                    m.insert("vx".into(),serde_json::json!(parts[2].parse::<f64>().unwrap_or(0.0)));
+                    m.insert("vy".into(),serde_json::json!(parts[3].parse::<f64>().unwrap_or(0.0)));
+                }
+            },
+            "@SPRITE" => if parts.len()>=3 {
+                let e=objects.entry(parts[1].to_string()).or_insert_with(|| serde_json::json!({}));
+                if let Some(m)=e.as_object_mut() { m.insert("sprite".into(),serde_json::json!(parts[2])); }
+            },
+            _ => {}
+        }
+    }
+    objects
+}
+
+#[cfg(target_arch = "wasm32")]
 fn debug_value_type(value: &Value) -> &'static str {
     match value {
         Value::String(_) => "string",
@@ -253,25 +300,26 @@ pub fn debug_evaluate(expression: &str) -> String {
             return debug_error("Could not parse that expression.");
         };
         let mut local_pc = 0usize;
-        let before = session.vm.vars.remove("__SARAL_DEBUG_WATCH");
+        let mut eval_vm = session.vm.clone();
+        let before = eval_vm.vars.remove("__SARAL_DEBUG_WATCH");
         let result = loop {
             if local_pc >= program.instructions.len() {
-                break session.vm.vars.get("__SARAL_DEBUG_WATCH").cloned();
+                break eval_vm.vars.get("__SARAL_DEBUG_WATCH").cloned();
             }
-            match step_vm(&program, &mut session.vm, &mut local_pc, &session.pressed_keys) {
+            match step_vm(&program, &mut eval_vm, &mut local_pc, &session.pressed_keys) {
                 Ok(true) => break session.vm.vars.get("__SARAL_DEBUG_WATCH").cloned(),
                 Ok(false) => continue,
                 Err(e) => break {
-                    session.vm.vars.remove("__SARAL_DEBUG_WATCH");
-                    session.vm.vars.remove("__SARAL_DEBUG_WATCH");
+                    eval_vm.vars.remove("__SARAL_DEBUG_WATCH");
+                    eval_vm.vars.remove("__SARAL_DEBUG_WATCH");
                     return debug_error(e);
                 }
             }
         };
         let value = result;
-        session.vm.vars.remove("__SARAL_DEBUG_WATCH");
+        eval_vm.vars.remove("__SARAL_DEBUG_WATCH");
         if let Some(old) = before {
-            session.vm.vars.insert("__SARAL_DEBUG_WATCH".into(), old);
+            eval_vm.vars.insert("__SARAL_DEBUG_WATCH".into(), old);
         }
         match value {
             Some(v) => serde_json::json!({"ok":true,"expression":expression,"type":debug_value_type(&v),"value":v.to_string()}).to_string(),
