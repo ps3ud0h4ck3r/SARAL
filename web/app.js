@@ -765,7 +765,7 @@ function execute(source) {
   try {
     lastSource = source;
     const keys = [...new Set([...pressed, ...touchKeys])].join(",");
-    const result = run_source_with_keys(source, keys);
+    const result = run_source_with_keys(resolveProjectSource(source), keys);
     const parsed = parseCommands(result);
     show(parsed.text || "(program finished with no text output)");
     drawCommands(parsed.commands);
@@ -1198,15 +1198,17 @@ function renderDiagnosticPanel(){
     code.scrollTop=Math.max(0,line*20-100);
   });
 }
+function resolveProjectSource(source) { try { return window.SaralProjectSystem?.rewriteAssets(window.SaralProjectSystem?.resolve(source) || source) || source; } catch (e) { return "SHOW \"Project error: "+String(e.message||e)+"\""; } }
+
 function check() {
-  const result = check_source(code.value);
+  const result = check_source(resolveProjectSource(code.value));
   refreshDiagnostics();
   show(result);
   setStatus(result === "OK" ? "Valid SARAL" : "Needs attention");
 }
 
 function compile() {
-  const result = compile_source(code.value);
+  const result = compile_source(resolveProjectSource(code.value));
   show(result);
   setStatus(result.startsWith("OK") ? "Compiled" : "Compile error");
 }
@@ -1320,6 +1322,7 @@ window.addEventListener("blur", () => {
 });
 
 boot();
+initProjectSystemUI();
 
 
 
@@ -1877,6 +1880,14 @@ function openWorkspacePanel(title) {
   },0);
 }
 
+
+function initProjectSystemUI() {
+  const host=document.getElementById("projectFilesHost");
+  if(host && window.SaralProjectSystem) window.SaralProjectSystem.mount(host);
+  document.getElementById("filesBtn")?.addEventListener("click",()=>document.getElementById("projectFilesCard")?.scrollIntoView({behavior:"smooth",block:"center"}));
+  document.getElementById("assetsBtn")?.addEventListener("click",()=>document.getElementById("projectFilesCard")?.scrollIntoView({behavior:"smooth",block:"center"}));
+  window.addEventListener("saral:file-open",e=>{ if(e.detail?.path) setStatus("Editing "+e.detail.path); });
+}
 
 function initMotionSystem() {
   const content = document.querySelector(".content");
