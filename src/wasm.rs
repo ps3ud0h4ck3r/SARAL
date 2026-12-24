@@ -54,83 +54,245 @@ struct Vm {
 }
 struct Frame { return_pc: usize, bindings: Vec<(String, Option<Value>)> }
 
-fn execute(program: &bytecode::Program, pressed_keys: &std::collections::HashSet<String>) -> Result<String, String> {
-    let mut vm = Vm { vars: HashMap::new(), temps: HashMap::new(), calls: Vec::new(),
-        output: String::new(), rng: 0x9E3779B97F4A7C15, score: 0.0, lives: 0.0 };
-    let mut pc=0usize;
-    let mut steps=0usize;
-    while pc < program.instructions.len() {
-        steps+=1;
-        if steps>2_000_000 { return Err("Execution stopped after 2,000,000 instructions. Check for an infinite loop.".into()); }
-        match &program.instructions[pc] {
-            InstructionCode::Load{destination,value} => { vm.temps.insert(*destination,vm.resolve(value)?); pc+=1; }
-            InstructionCode::Store{name,value} => { vm.vars.insert(name.clone(),vm.resolve(value)?); pc+=1; }
-            InstructionCode::Binary{destination,left,operator,right} => { let v=binary(vm.resolve(left)?,*operator,vm.resolve(right)?)?; vm.temps.insert(*destination,v); pc+=1; }
-            InstructionCode::MathCall{destination,name,arguments} => { let a=arguments.iter().map(|x|vm.resolve(x)).collect::<Result<Vec<_>,_>>()?; vm.temps.insert(*destination,math_call(name,a,&mut vm.rng)?); pc+=1; }
-            InstructionCode::MakeList{destination,items} => { let v=items.iter().map(|x|vm.resolve(x)).collect::<Result<Vec<_>,_>>()?; vm.temps.insert(*destination,Value::List(v)); pc+=1; }
+
+fn step_vm(
+    program: &bytecode::Program,
+    vm: &mut Vm,
+    pc: &mut usize,
+    pressed_keys: &std::collections::HashSet<String>,
+) -> Result<bool, String> {
+    match &program.instructions[*pc] {
+            InstructionCode::Load{destination,value} => { vm.temps.insert(*destination,vm.resolve(value)?); *pc+=1; }
+            InstructionCode::Store{name,value} => { vm.vars.insert(name.clone(),vm.resolve(value)?); *pc+=1; }
+            InstructionCode::Binary{destination,left,operator,right} => { let v=binary(vm.resolve(left)?,*operator,vm.resolve(right)?)?; vm.temps.insert(*destination,v); *pc+=1; }
+            InstructionCode::MathCall{destination,name,arguments} => { let a=arguments.iter().map(|x|vm.resolve(x)).collect::<Result<Vec<_>,_>>()?; vm.temps.insert(*destination,math_call(name,a,&mut vm.rng)?); *pc+=1; }
+            InstructionCode::MakeList{destination,items} => { let v=items.iter().map(|x|vm.resolve(x)).collect::<Result<Vec<_>,_>>()?; vm.temps.insert(*destination,Value::List(v)); *pc+=1; }
             InstructionCode::Index{destination,collection,index} => {
                 let c=vm.resolve(collection)?; let i=number(vm.resolve(index)?,"INDEX")? as usize;
                 let v=match c { Value::List(v)=>v.get(i).cloned().ok_or("INDEX is out of bounds")?, Value::String(v)=>v.chars().nth(i).map(|c|Value::String(c.to_string())).ok_or("INDEX is out of bounds")?, _=>return Err("INDEX requires a list or string".into()) };
-                vm.temps.insert(*destination,v); pc+=1;
+                vm.temps.insert(*destination,v); *pc+=1;
             }
-            InstructionCode::Length{destination,collection} => { let n=match vm.resolve(collection)? { Value::List(v)=>v.len(),Value::String(v)=>v.chars().count(),_=>return Err("LENGTH requires a list or string".into())}; vm.temps.insert(*destination,Value::Number(n as f64)); pc+=1; }
-            InstructionCode::Print(v) => { vm.output.push_str(&format!("{}\n",vm.resolve(v)?)); pc+=1; }
+            InstructionCode::Length{destination,collection} => { let n=match vm.resolve(collection)? { Value::List(v)=>v.len(),Value::String(v)=>v.chars().count(),_=>return Err("LENGTH requires a list or string".into())}; vm.temps.insert(*destination,Value::Number(n as f64)); *pc+=1; }
+            InstructionCode::Print(v) => { vm.output.push_str(&format!("{}\n",vm.resolve(v)?)); *pc+=1; }
             InstructionCode::Input{..} => return Err("INPUT needs the Web UI input bridge and is not enabled in this first WebAssembly runtime.".into()),
-            InstructionCode::Jump{target} => pc=*target,
-            InstructionCode::JumpIfFalse{condition,target} => match vm.resolve(condition)? { Value::Boolean(true)=>pc+=1,Value::Boolean(false)=>pc=*target,_=>return Err("IF condition must be TRUE or FALSE".into()) },
+            InstructionCode::Jump{target} => *pc=*target,
+            InstructionCode::JumpIfFalse{condition,target} => match vm.resolve(condition)? { Value::Boolean(true)=>*pc+=1,Value::Boolean(false)=>*pc=*target,_=>return Err("IF condition must be TRUE or FALSE".into()) },
             InstructionCode::Call{target,arguments,parameters} => {
                 let vals=arguments.iter().map(|x|vm.resolve(x)).collect::<Result<Vec<_>,_>>()?;
                 if vals.len()!=parameters.len(){return Err("Function argument count mismatch".into())}
                 let bindings=parameters.iter().zip(vals).map(|(n,v)|(n.clone(),vm.vars.insert(n.clone(),v))).collect();
-                vm.calls.push(Frame{return_pc:pc+1,bindings}); pc=*target;
+                vm.calls.push(Frame{return_pc:*pc+1,bindings}); *pc=*target;
             }
             InstructionCode::Return => {
-                if let Some(f)=vm.calls.pop(){for (n,old) in f.bindings{match old{Some(v)=>{vm.vars.insert(n,v);},None=>{vm.vars.remove(&n);}}} pc=f.return_pc;} else {break}
+                if let Some(f)=vm.calls.pop(){for (n,old) in f.bindings{match old{Some(v)=>{vm.vars.insert(n,v);},None=>{vm.vars.remove(&n);}}} *pc=f.return_pc;} else { return Ok(true) }
             }
-            InstructionCode::ClearScreen => {vm.output.clear();pc+=1;}
-            InstructionCode::Solve{variable,a,b,c,d} => {let den=a-c;if den==0.0{return Err("Equation has no unique solution".into())}vm.vars.insert(variable.clone(),Value::Number((d-b)/den));pc+=1;}
-            InstructionCode::Score(v)=>{vm.score=number(vm.resolve(v)?,"SCORE")?;vm.vars.insert("SCORE".into(),Value::Number(vm.score));vm.output.push_str(&format!("@SCORE|{}\n",vm.score));pc+=1;}
-            InstructionCode::Lives(v)=>{vm.lives=number(vm.resolve(v)?,"LIVES")?;vm.vars.insert("LIVES".into(),Value::Number(vm.lives));vm.output.push_str(&format!("@LIVES|{}\n",vm.lives));pc+=1;}
-            InstructionCode::Random{destination,max}=>{let m=number(vm.resolve(max)?,"RANDOM")?;let v=if m<=0.0{0.0}else{(next_random(&mut vm.rng) as f64)%(m.floor()+1.0)};vm.temps.insert(*destination,Value::Number(v));pc+=1;}
+            InstructionCode::ClearScreen => {vm.output.clear();*pc+=1;}
+            InstructionCode::Solve{variable,a,b,c,d} => {let den=a-c;if den==0.0{return Err("Equation has no unique solution".into())}vm.vars.insert(variable.clone(),Value::Number((d-b)/den));*pc+=1;}
+            InstructionCode::Score(v)=>{vm.score=number(vm.resolve(v)?,"SCORE")?;vm.vars.insert("SCORE".into(),Value::Number(vm.score));vm.output.push_str(&format!("@SCORE|{}\n",vm.score));*pc+=1;}
+            InstructionCode::Lives(v)=>{vm.lives=number(vm.resolve(v)?,"LIVES")?;vm.vars.insert("LIVES".into(),Value::Number(vm.lives));vm.output.push_str(&format!("@LIVES|{}\n",vm.lives));*pc+=1;}
+            InstructionCode::Random{destination,max}=>{let m=number(vm.resolve(max)?,"RANDOM")?;let v=if m<=0.0{0.0}else{(next_random(&mut vm.rng) as f64)%(m.floor()+1.0)};vm.temps.insert(*destination,Value::Number(v));*pc+=1;}
             InstructionCode::KeyPressed{destination,key}=>{
                 let value = match vm.resolve(key)? {
                     Value::String(k) => pressed_keys.contains(&k.to_ascii_uppercase()),
                     Value::Number(n) => pressed_keys.contains(&n.to_string()),
                     _ => false,
                 };
-                vm.temps.insert(*destination,Value::Boolean(value)); pc+=1;
+                vm.temps.insert(*destination,Value::Boolean(value)); *pc+=1;
             }
-            InstructionCode::Touches{destination,..}=>{vm.temps.insert(*destination,Value::Boolean(false));pc+=1;}
-            InstructionCode::Graph{x,y}=>{vm.output.push_str(&format!("@GRAPH|{}|{}\n",vm.resolve(x)?,vm.resolve(y)?));pc+=1;}
-            InstructionCode::DrawCircle{radius,x,y}=>{vm.output.push_str(&format!("@CIRCLE|{}|{}|{}\n",vm.resolve(x)?,vm.resolve(y)?,vm.resolve(radius)?));pc+=1;}
-            InstructionCode::DrawRectangle{width,height,x,y}=>{vm.output.push_str(&format!("@RECT|{}|{}|{}|{}\n",vm.resolve(x)?,vm.resolve(y)?,vm.resolve(width)?,vm.resolve(height)?));pc+=1;}
-            InstructionCode::GameStart{name}=>{vm.output.push_str(&format!("@GAME|{}\n",vm.resolve(name)?));pc+=1;}
-            InstructionCode::CreatePlayer{name}=>{vm.output.push_str(&format!("@PLAYER|{}\n",name));pc+=1;}
-            InstructionCode::CreateObject{name}=>{vm.output.push_str(&format!("@OBJECT|{}\n",name));pc+=1;}
-            InstructionCode::Position{name,x,y}=>{vm.output.push_str(&format!("@POSITION|{}|{}|{}\n",name,vm.resolve(x)?,vm.resolve(y)?));pc+=1;}
-            InstructionCode::Move{name,x,y}=>{vm.output.push_str(&format!("@MOVE|{}|{}|{}\n",name,vm.resolve(x)?,vm.resolve(y)?));pc+=1;}
-            InstructionCode::Velocity{name,x,y}=>{vm.output.push_str(&format!("@VELOCITY|{}|{}|{}\n",name,vm.resolve(x)?,vm.resolve(y)?));pc+=1;}
-            InstructionCode::Wait(_)=>{pc+=1;}
-            InstructionCode::Boundary{name,min_x,max_x,min_y,max_y}=>{vm.output.push_str(&format!("@BOUNDARY|{}|{}|{}|{}|{}\\n",name,vm.resolve(min_x)?,vm.resolve(max_x)?,vm.resolve(min_y)?,vm.resolve(max_y)?));pc+=1;}
-            InstructionCode::GameOver=>{vm.output.push_str("@GAME_OVER\\n");pc+=1;}
-            InstructionCode::Restart=>{vm.output.push_str("@RESTART\\n");pc+=1;}
+            InstructionCode::Touches{destination,..}=>{vm.temps.insert(*destination,Value::Boolean(false));*pc+=1;}
+            InstructionCode::Graph{x,y}=>{vm.output.push_str(&format!("@GRAPH|{}|{}\n",vm.resolve(x)?,vm.resolve(y)?));*pc+=1;}
+            InstructionCode::DrawCircle{radius,x,y}=>{vm.output.push_str(&format!("@CIRCLE|{}|{}|{}\n",vm.resolve(x)?,vm.resolve(y)?,vm.resolve(radius)?));*pc+=1;}
+            InstructionCode::DrawRectangle{width,height,x,y}=>{vm.output.push_str(&format!("@RECT|{}|{}|{}|{}\n",vm.resolve(x)?,vm.resolve(y)?,vm.resolve(width)?,vm.resolve(height)?));*pc+=1;}
+            InstructionCode::GameStart{name}=>{vm.output.push_str(&format!("@GAME|{}\n",vm.resolve(name)?));*pc+=1;}
+            InstructionCode::CreatePlayer{name}=>{vm.output.push_str(&format!("@PLAYER|{}\n",name));*pc+=1;}
+            InstructionCode::CreateObject{name}=>{vm.output.push_str(&format!("@OBJECT|{}\n",name));*pc+=1;}
+            InstructionCode::Position{name,x,y}=>{vm.output.push_str(&format!("@POSITION|{}|{}|{}\n",name,vm.resolve(x)?,vm.resolve(y)?));*pc+=1;}
+            InstructionCode::Move{name,x,y}=>{vm.output.push_str(&format!("@MOVE|{}|{}|{}\n",name,vm.resolve(x)?,vm.resolve(y)?));*pc+=1;}
+            InstructionCode::Velocity{name,x,y}=>{vm.output.push_str(&format!("@VELOCITY|{}|{}|{}\n",name,vm.resolve(x)?,vm.resolve(y)?));*pc+=1;}
+            InstructionCode::Wait(_)=>{*pc+=1;}
+            InstructionCode::Boundary{name,min_x,max_x,min_y,max_y}=>{vm.output.push_str(&format!("@BOUNDARY|{}|{}|{}|{}|{}\\n",name,vm.resolve(min_x)?,vm.resolve(max_x)?,vm.resolve(min_y)?,vm.resolve(max_y)?));*pc+=1;}
+            InstructionCode::GameOver=>{vm.output.push_str("@GAME_OVER\\n");*pc+=1;}
+            InstructionCode::Restart=>{vm.output.push_str("@RESTART\\n");*pc+=1;}
             
-            InstructionCode::Sprite{name,path}=>{vm.output.push_str(&format!("@SPRITE|{}|{}\\n",name,vm.resolve(path)?));pc+=1;}
-            InstructionCode::Background{path}=>{vm.output.push_str(&format!("@BACKGROUND|{}\\n",vm.resolve(path)?));pc+=1;}
-            InstructionCode::Sound{path}=>{vm.output.push_str(&format!("@SOUND|{}\\n",vm.resolve(path)?));pc+=1;}
-            InstructionCode::Music{path}=>{vm.output.push_str(&format!("@MUSIC|{}\\n",vm.resolve(path)?));pc+=1;}
+            InstructionCode::Sprite{name,path}=>{vm.output.push_str(&format!("@SPRITE|{}|{}\\n",name,vm.resolve(path)?));*pc+=1;}
+            InstructionCode::Background{path}=>{vm.output.push_str(&format!("@BACKGROUND|{}\\n",vm.resolve(path)?));*pc+=1;}
+            InstructionCode::Sound{path}=>{vm.output.push_str(&format!("@SOUND|{}\\n",vm.resolve(path)?));*pc+=1;}
+            InstructionCode::Music{path}=>{vm.output.push_str(&format!("@MUSIC|{}\\n",vm.resolve(path)?));*pc+=1;}
             
-            InstructionCode::StopMusic=>{vm.output.push_str("@STOP_MUSIC\\n");pc+=1;}
-            InstructionCode::SceneStart{name}=>{vm.output.push_str(&format!("@SCENE|{}\\n",name));pc+=1;}
+            InstructionCode::StopMusic=>{vm.output.push_str("@STOP_MUSIC\\n");*pc+=1;}
+            InstructionCode::SceneStart{name}=>{vm.output.push_str(&format!("@SCENE|{}\\n",name));*pc+=1;}
             InstructionCode::EventHandler{..}|InstructionCode::Emit(_)|
             InstructionCode::EventReturn|InstructionCode::QuizStart{..}|InstructionCode::QuizQuestion{..}|InstructionCode::QuizOptions{..}|
             InstructionCode::QuizAnswer{..}|InstructionCode::QuizScore{..}|InstructionCode::QuizTimer{..}|InstructionCode::QuizRandomize|
             InstructionCode::Flashcard{..}|InstructionCode::LessonStart{..}|InstructionCode::BotStart{..}|InstructionCode::UserSaysHandler{..}|
-            InstructionCode::Reply(_)|InstructionCode::Remember{..} => {pc+=1;}
+            InstructionCode::Reply(_)|InstructionCode::Remember{..} => {*pc+=1;}
         }
+    }
+
+    Ok(false)
+}
+
+fn execute(program: &bytecode::Program, pressed_keys: &std::collections::HashSet<String>) -> Result<String, String> {
+    let mut vm = Vm { vars: HashMap::new(), temps: HashMap::new(), calls: Vec::new(),
+        output: String::new(), rng: 0x9E3779B97F4A7C15, score: 0.0, lives: 0.0 };
+    let mut pc = 0usize;
+    let mut steps = 0usize;
+    while pc < program.instructions.len() {
+        steps += 1;
+        if steps > 2_000_000 {
+            return Err("Execution stopped after 2,000,000 instructions. Check for an infinite loop.".into());
+        }
+        if step_vm(program, &mut vm, &mut pc, pressed_keys)? { break; }
     }
     Ok(vm.output.trim_end_matches('\n').to_string())
 }
+
+
+#[cfg(target_arch = "wasm32")]
+struct DebugSession {
+    program: bytecode::Program,
+    vm: Vm,
+    pc: usize,
+    steps: usize,
+    pressed_keys: std::collections::HashSet<String>,
+    halted: bool,
+    last_error: Option<String>,
+}
+
+#[cfg(target_arch = "wasm32")]
+thread_local! {
+    static DEBUG_SESSION: std::cell::RefCell<Option<DebugSession>> = std::cell::RefCell::new(None);
+}
+
+#[cfg(target_arch = "wasm32")]
+fn debug_state_json(session: &DebugSession, breakpoint_hit: bool) -> String {
+    let instruction = session.program.instructions.get(session.pc).map(|i| i.to_string()).unwrap_or_else(|| "<halted>".into());
+    let variables = session.vm.vars.iter().map(|(k,v)| (k.clone(), v.to_string())).collect::<std::collections::HashMap<_,_>>();
+    let stack = session.vm.calls.iter().rev().map(|f| {
+        serde_json::json!({"return_pc": f.return_pc, "bindings": f.bindings.iter().map(|(n,v)| (n.clone(), v.as_ref().map(|x| x.to_string()))).collect::<std::collections::HashMap<_,_>>()})
+    }).collect::<Vec<_>>();
+    serde_json::json!({
+        "pc": session.pc,
+        "instruction": instruction,
+        "halted": session.halted || session.pc >= session.program.instructions.len(),
+        "paused": !session.halted && session.pc < session.program.instructions.len(),
+        "steps": session.steps,
+        "variables": variables,
+        "stack": stack,
+        "output": session.vm.output,
+        "score": session.vm.score,
+        "lives": session.vm.lives,
+        "breakpoint_hit": breakpoint_hit,
+        "error": session.last_error
+    }).to_string()
+}
+
+#[wasm_bindgen]
+pub fn debug_start(source: &str, keys: &str) -> String {
+    let pressed = keys.split(',').filter(|k| !k.is_empty()).map(|k| k.trim().to_ascii_uppercase()).collect::<std::collections::HashSet<_>>();
+    match compile_internal(source) {
+        Ok(program) => {
+            let session = DebugSession {
+                program,
+                vm: Vm { vars: HashMap::new(), temps: HashMap::new(), calls: Vec::new(),
+                    output: String::new(), rng: 0x9E3779B97F4A7C15, score: 0.0, lives: 0.0 },
+                pc: 0,
+                steps: 0,
+                pressed_keys: pressed,
+                halted: false,
+                last_error: None,
+            };
+            DEBUG_SESSION.with(|slot| {
+                *slot.borrow_mut() = Some(session);
+                let slot = slot.borrow();
+                debug_state_json(slot.as_ref().unwrap(), false)
+            })
+        }
+        Err(e) => serde_json::json!({"halted":true,"paused":false,"error":e}).to_string()
+    }
+}
+
+#[wasm_bindgen]
+pub fn debug_step() -> String {
+    DEBUG_SESSION.with(|slot| {
+        let mut slot = slot.borrow_mut();
+        let Some(session) = slot.as_mut() else {
+            return serde_json::json!({"halted":true,"paused":false,"error":"No active debug session."}).to_string();
+        };
+        if session.halted || session.pc >= session.program.instructions.len() {
+            session.halted = true;
+            return debug_state_json(session, false);
+        }
+        if session.steps >= 2_000_000 {
+            session.halted = true;
+            session.last_error = Some("Execution stopped after 2,000,000 instructions. Check for an infinite loop.".into());
+            return debug_state_json(session, false);
+        }
+        match step_vm(&session.program, &mut session.vm, &mut session.pc, &session.pressed_keys) {
+            Ok(halted) => {
+                session.steps += 1;
+                session.halted = halted || session.pc >= session.program.instructions.len();
+            }
+            Err(e) => {
+                session.last_error = Some(e);
+                session.halted = true;
+            }
+        }
+        debug_state_json(session, false)
+    })
+}
+
+#[wasm_bindgen]
+pub fn debug_continue(breakpoints: &str) -> String {
+    let pcs = breakpoints.split(',').filter_map(|s| s.trim().parse::<usize>().ok()).collect::<std::collections::HashSet<_>>();
+    DEBUG_SESSION.with(|slot| {
+        let mut slot = slot.borrow_mut();
+        let Some(session) = slot.as_mut() else {
+            return serde_json::json!({"halted":true,"paused":false,"error":"No active debug session."}).to_string();
+        };
+        let mut hit = false;
+        while !session.halted && session.pc < session.program.instructions.len() {
+            if pcs.contains(&session.pc) && session.steps > 0 {
+                hit = true;
+                break;
+            }
+            if session.steps >= 2_000_000 {
+                session.halted = true;
+                session.last_error = Some("Execution stopped after 2,000,000 instructions. Check for an infinite loop.".into());
+                break;
+            }
+            match step_vm(&session.program, &mut session.vm, &mut session.pc, &session.pressed_keys) {
+                Ok(halted) => {
+                    session.steps += 1;
+                    session.halted = halted || session.pc >= session.program.instructions.len();
+                }
+                Err(e) => {
+                    session.last_error = Some(e);
+                    session.halted = true;
+                }
+            }
+        }
+        debug_state_json(session, hit)
+    })
+}
+
+#[wasm_bindgen]
+pub fn debug_stop() -> String {
+    DEBUG_SESSION.with(|slot| *slot.borrow_mut() = None);
+    serde_json::json!({"halted":true,"paused":false,"stopped":true}).to_string()
+}
+
+#[wasm_bindgen]
+pub fn debug_program(source: &str) -> String {
+    match compile_internal(source) {
+        Ok(program) => {
+            let instructions = program.instructions.iter().enumerate().map(|(pc,i)| serde_json::json!({"pc":pc,"instruction":i.to_string()})).collect::<Vec<_>>();
+            serde_json::json!({"instructions":instructions}).to_string()
+        }
+        Err(e) => serde_json::json!({"error":e}).to_string()
+    }
+}
+
 
 impl Vm {
     fn resolve(&self,o:&Operand)->Result<Value,String>{match o{Operand::Constant(v)=>Ok(v.clone()),Operand::Variable(n)=>self.vars.get(n).cloned().ok_or_else(||format!("Unknown variable '{}'",n)),Operand::Temporary(i)=>self.temps.get(i).cloned().ok_or_else(||format!("Unknown temporary %{}",i))}}
