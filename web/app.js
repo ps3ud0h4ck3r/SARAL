@@ -64,6 +64,10 @@ let debuggerState = {
   temporaries: {},
   watches: [],
   watchResults: {},
+  breakpointConfigs: {},
+  variableBaselines: {},
+  breakOnExceptions: true,
+  lastBreakpointEvent: null,
   stack: [],
   instruction: "<not started>",
   output: "",
@@ -114,6 +118,33 @@ function applyDebugState(raw) {
   return state;
 }
 
+function configureDebugBreakpoint(line) {
+  const cfg=debugBreakpointConfig(line);
+  openModal("Breakpoint • Line "+(line+1),
+    '<label>Type<select id="bpType">'+
+      '<option value="normal">Normal breakpoint</option>'+
+      '<option value="conditional">Conditional breakpoint</option>'+
+      '<option value="variable">Break when variable changes</option>'+
+      '<option value="logpoint">Logpoint, do not pause</option>'+
+    '</select></label>'+
+    '<label>Condition<input id="bpCondition" placeholder="score > 10" value="'+escapeHtml(cfg.condition)+'"></label>'+
+    '<label>Variable<input id="bpVariable" placeholder="score" value="'+escapeHtml(cfg.variable)+'"></label>'+
+    '<label>Log message<input id="bpLog" placeholder="score = {score}" value="'+escapeHtml(cfg.logMessage)+'"></label>'+
+    '<div class="modal-actions"><button class="btn play" id="saveBp">Save Breakpoint</button></div>');
+  document.getElementById("bpType").value=cfg.type;
+  document.getElementById("saveBp").onclick=()=>{
+    debuggerState.breakpointConfigs[String(line)]={
+      type:document.getElementById("bpType").value,
+      condition:document.getElementById("bpCondition").value.trim(),
+      variable:document.getElementById("bpVariable").value.trim(),
+      logMessage:document.getElementById("bpLog").value.trim()
+    };
+    debuggerState.variableBaselines[String(line)]=debugSnapshotVariables();
+    closeModal();
+    renderDebugger();
+  };
+}
+
 function renderDebugger() {
   const panel=document.getElementById("debuggerPanel");
   if(!panel) return;
@@ -127,7 +158,9 @@ function renderDebugger() {
   document.getElementById("breakpointList").innerHTML = bp.length
     ? bp.map(n=>{
     const pcs=debugLineToPcs(n);
-    return '<button class="debug-row breakpoint-row" data-debug-line="'+n+'">● Line '+(n+1)+' → PC '+(pcs.length ? pcs.join(", ") : "?")+'</button>';
+    const cfg=debugBreakpointConfig(n);
+    const badge=cfg.type==="normal"?"":' <small>['+cfg.type+']</small>';
+    return '<div class="debug-row breakpoint-row"><button type="button" data-debug-line="'+n+'">● Line '+(n+1)+' → PC '+(pcs.length ? pcs.join(", ") : "?")+badge+'</button><button type="button" class="bp-config" data-config-line="'+n+'">⚙</button></div>';
   }).join("")
     : '<div class="debug-empty">Click a line number to add a breakpoint.</div>';
   const vars=Object.entries(debuggerState.variables||{});
@@ -152,13 +185,18 @@ function renderDebugger() {
     renderDebugger();
   });
   document.getElementById("debugConsole").textContent =
-    debuggerState.error ? "Runtime error: "+debuggerState.error :
-    "PC "+debuggerState.pc+"\n"+debuggerState.instruction+(debuggerState.output ? "\n\n"+debuggerState.output : "");
+    debuggerState.error ? (debuggerState.breakOnExceptions ? "Exception breakpoint: "+debuggerState.error : "Runtime error: "+debuggerState.error) :
+    "PC "+debuggerState.pc+"\n"+debuggerState.instruction+(debuggerState.output ? "\n\n"+debuggerState.output : "")+
+    ((debuggerState.debugLogs||[]).length ? "\n\n"+debuggerState.debugLogs.join("\n") : "");
   document.querySelectorAll("#breakpointList [data-debug-line]").forEach(b=>b.onclick=()=>{
     const n=Number(b.dataset.debugLine);
     debuggerState.breakpoints.delete(n);
     for(const pc of debugLineToPcs(n)) debuggerState.pcBreakpoints.delete(pc);
     renderDebugger(); renderDebugGutter();
+  });
+  document.querySelectorAll("#breakpointList [data-config-line]").forEach(b=>b.onclick=(e)=>{
+    e.stopPropagation();
+    configureDebugBreakpoint(Number(b.dataset.configLine));
   });
   renderDebugGutter();
 }
@@ -189,6 +227,8 @@ function debugStart() {
   debuggerState.line=debuggerState.executable[0]?.i || 0;
   debuggerState.lastRunOutput="";
   debuggerState.watchResults={};
+  debuggerState.lastBreakpointEvent=null;
+  debuggerState.debugLogs=[];
   try {
     const program=JSON.parse(debug_program(code.value));
     debuggerState.instructions=program.instructions || [];
@@ -215,6 +255,10 @@ function debugStop() {
   debuggerState.temporaries={};
   debuggerState.watches=[];
   debuggerState.watchResults={};
+  debuggerState.breakpointConfigs={};
+  debuggerState.variableBaselines={};
+  debuggerState.lastBreakpointEvent=null;
+  debuggerState.debugLogs=[];
   debuggerState.stack=[];
   debuggerState.instruction="<stopped>";
   debuggerState.output="";
@@ -252,13 +296,79 @@ function debugStep() {
   renderDebugger();
 }
 
+function debugBreakpointConfig(line) {
+  return debuggerState.breakpointConfigs[String(line)] || { type:"normal", condition:"", variable:"", logMessage:"" };
+}
+
+function debugSnapshotVariables() {
+  return Object.fromEntries(Object.entries(debuggerState.variables || {}).map(([k,v]) => [k, String(v?.value ?? v)]));
+}
+
+function debugBreakpointMatches(line) {
+  const cfg = debugBreakpointConfig(line);
+  if (cfg.type === "conditional") {
+    if (!cfg.condition.trim()) return true;
+    try {
+      const result = JSON.parse(debug_evaluate(cfg.condition));
+      return !!result.ok && String(result.value).toLowerCase() === "true";
+    } catch { return false; }
+  }
+  if (cfg.type === "variable") {
+    if (!cfg.variable.trim()) return true;
+    const now = debugSnapshotVariables();
+    const before = debuggerState.variableBaselines[String(line)] || {};
+    const changed = now[cfg.variable] !== before[cfg.variable];
+    debuggerState.variableBaselines[String(line)] = now;
+    return changed;
+  }
+  return true;
+}
+
+function debugLogpoint(line) {
+  const cfg = debugBreakpointConfig(line);
+  if (cfg.type !== "logpoint") return;
+  let message = cfg.logMessage || "Breakpoint at line " + (line + 1);
+  message = message.replace(/\\{([^}]+)\\}/g, (_, expr) => {
+    try {
+      const result = JSON.parse(debug_evaluate(expr));
+      return result.ok ? result.value : "<error>";
+    } catch { return "<error>"; }
+  });
+  const stamp = "LOG Line " + (line + 1) + ": " + message;
+  debuggerState.lastBreakpointEvent = stamp;
+  debuggerState.debugLogs = [...(debuggerState.debugLogs || []), stamp].slice(-50);
+}
+
 function debugContinue() {
   if(!debuggerState.active) debugStart();
   if(debuggerState.halted) return;
   const pcs=[...debuggerState.pcBreakpoints].join(",");
-  applyDebugState(debug_continue(pcs));
-  evaluateDebugWatches();
-  setStatus(debuggerState.error ? "Runtime error" : debuggerState.halted ? "Program completed" : "Breakpoint at PC "+debuggerState.pc);
+  let guard=0;
+  while(!debuggerState.halted && guard++ < 1000) {
+    applyDebugState(debug_continue(pcs));
+    evaluateDebugWatches();
+    if (debuggerState.error) break;
+    if (!debuggerState.pcBreakpoints.has(debuggerState.pc)) break;
+    const line = debugPcToLine(debuggerState.pc);
+    const cfg = debugBreakpointConfig(line);
+    if (cfg.type === "logpoint") {
+      debugLogpoint(line);
+      applyDebugState(debug_step());
+      continue;
+    }
+    if (cfg.type === "conditional" || cfg.type === "variable") {
+      if (!debugBreakpointMatches(line)) {
+        applyDebugState(debug_step());
+        continue;
+      }
+    }
+    debuggerState.lastBreakpointEvent = "Breakpoint at line " + (line + 1);
+    break;
+  }
+  setStatus(debuggerState.error
+    ? (debuggerState.lastBreakpointEvent || "Runtime error")
+    : debuggerState.halted ? "Program completed"
+    : debuggerState.lastBreakpointEvent || "Breakpoint at PC "+debuggerState.pc);
   renderDebugger();
 }
 
