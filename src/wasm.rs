@@ -387,12 +387,18 @@ pub fn debug_set_variable(name: &str, expression: &str) -> String {
             }
         }
         match session.vm.vars.get(name) {
-            Some(value) => serde_json::json!({
-                "ok": true,
-                "name": name,
-                "type": debug_value_type(value),
-                "value": value.to_string()
-            }).to_string(),
+            Some(value) => {
+                let mut state: serde_json::Value = serde_json::from_str(&debug_state_json(session, false)).unwrap_or_else(|_| serde_json::json!({}));
+                if let Some(obj) = state.as_object_mut() {
+                    obj.insert("edit".into(), serde_json::json!({
+                        "ok": true,
+                        "name": name,
+                        "type": debug_value_type(value),
+                        "value": value.to_string()
+                    }));
+                }
+                state.to_string()
+            }
             None => debug_error("Variable was not created or could not be assigned.")
         }
     })
