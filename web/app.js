@@ -858,19 +858,19 @@ function editorContext(){
   const prefix=token.toUpperCase();
   const previous=(trimmed.slice(0,Math.max(0,trimmed.length-token.length)).trim().split(/\s+/).pop()||"").toUpperCase();
   const identifiers=new Set();
-  const re=/\\b([A-Za-z_][A-Za-z0-9_]*)\\b/g;
+  const re=/\b([A-Za-z_][A-Za-z0-9_]*)\b/g;
   for(const m of code.value.matchAll(re)){
     const word=m[1];
     if(!SARAL_KEYWORDS.includes(word.toUpperCase())) identifiers.add(word);
   }
   const objectNames=(projectState?.things||[]).map(x=>x.id).filter(Boolean);
   const candidates=[];
-  if(!trimmed || /^\\s*[A-Za-z_]*$/.test(line)) candidates.push(...SARAL_KEYWORDS);
-  const contextList=SARAL_CONTEXT[previous] || SARAL_CONTEXT[trimmed.split(/\\s+/)[0]?.toUpperCase()];
+  if(!trimmed || /^\s*[A-Za-z_]*$/.test(line)) candidates.push(...SARAL_KEYWORDS);
+  const contextList=SARAL_CONTEXT[previous] || SARAL_CONTEXT[trimmed.split(/\s+/)[0]?.toUpperCase()];
   if(contextList) candidates.push(...contextList);
-  if(/\\b(DRAW)\\s+[A-Za-z_]*$/i.test(line)) candidates.push("CIRCLE","RECTANGLE");
-  if(/\\b(POSITION|MOVE|VELOCITY|BOUNDARY)\\s+[A-Za-z_]*$/i.test(line)) candidates.push(...objectNames,...identifiers);
-  if(/\\b(WHEN|TOUCHES|PLAYER|OBJECT)\\s+[A-Za-z_]*$/i.test(line)) candidates.push(...objectNames,...identifiers);
+  if(/\b(DRAW)\s+[A-Za-z_]*$/i.test(line)) candidates.push("CIRCLE","RECTANGLE");
+  if(/\b(POSITION|MOVE|VELOCITY|BOUNDARY)\s+[A-Za-z_]*$/i.test(line)) candidates.push(...objectNames,...identifiers);
+  if(/\b(WHEN|TOUCHES|PLAYER|OBJECT)\s+[A-Za-z_]*$/i.test(line)) candidates.push(...objectNames,...identifiers);
   candidates.push(...identifiers);
   return {cursor,line,trimmed,prefix,token,candidates:[...new Set(candidates)]};
 }
@@ -931,7 +931,7 @@ function diagnosticQuickFix(d){
   } else if(d.code==="S2001" && !line.trimEnd().endsWith('"')){
     fixed=line+'"';
   } else if(d.code==="S2002"){
-    fixed=line.replace(/(\\d+)\\.\\d+\\./g,"$1.");
+    fixed=line.replace(/(\d+)\\.\d+\\./g,"$1.");
   } else if(d.code==="S2003"){
     const col=Math.max(0,Number(d.column||1)-1);
     fixed=line.slice(0,col)+line.slice(col+1);
