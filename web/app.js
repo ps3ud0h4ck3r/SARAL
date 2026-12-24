@@ -36,6 +36,8 @@ SCORE 10
 };
 
 const code = document.getElementById("code");
+const inlineValuesHost = () => document.getElementById("inlineValues");
+code?.addEventListener("scroll",()=>{const host=inlineValuesHost();if(host)host.style.transform="translateY(-"+code.scrollTop+"px)";});
 const out = document.getElementById("output");
 const status = document.getElementById("status");
 const lines = document.getElementById("lines");
@@ -178,6 +180,7 @@ function renderDebugger() {
     (debuggerState.stack.length ? debuggerState.stack.map((f,i)=>'<div class="debug-row"><span>Frame '+i+'</span><small>return PC '+f.return_pc+'</small></div>').join("") :
     '<div class="debug-row"><span>main</span><small>PC '+debuggerState.pc+'</small></div>');
   document.querySelectorAll(".inspect-variable").forEach(b=>b.onclick=()=>addDebugWatch(b.dataset.watchExpression));
+  document.querySelectorAll(".inspect-variable").forEach(b=>{ if(!b.title) b.title="Inspect "+(b.dataset.watchExpression||"value"); });
   document.getElementById("debugWatchAdd")?.addEventListener("click",()=>{
     const input=document.getElementById("debugWatchInput");
     if(input?.value.trim()) addDebugWatch(input.value.trim());
