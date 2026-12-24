@@ -339,6 +339,110 @@ pub fn debug_step() -> String {
     })
 }
 
+#[cfg(target_arch = "wasm32")]
+fn debug_run_until<F>(session: &mut DebugSession, mut stop: F) -> bool
+where
+    F: FnMut(&DebugSession) -> bool,
+{
+    if session.halted || session.pc >= session.program.instructions.len() {
+        session.halted = true;
+        return false;
+    }
+    loop {
+        if stop(session) {
+            return true;
+        }
+        if session.steps >= 2_000_000 {
+            session.halted = true;
+            session.last_error = Some("Execution stopped after 2,000,000 instructions. Check for an infinite loop.".into());
+            return false;
+        }
+        match step_vm(&session.program, &mut session.vm, &mut session.pc, &session.pressed_keys) {
+            Ok(halted) => {
+                session.steps += 1;
+                session.halted = halted || session.pc >= session.program.instructions.len();
+                if session.halted {
+                    return false;
+                }
+            }
+            Err(e) => {
+                session.last_error = Some(e);
+                session.halted = true;
+                return false;
+            }
+        }
+    }
+}
+
+#[cfg(target_arch = "wasm32")]
+fn debug_step_mode(mode: &str) -> String {
+    DEBUG_SESSION.with(|slot| {
+        let mut slot = slot.borrow_mut();
+        let Some(session) = slot.as_mut() else {
+            return serde_json::json!({"halted":true,"paused":false,"error":"No active debug session."}).to_string();
+        };
+        let result = match mode {
+            "over" => {
+                let depth = session.vm.calls.len();
+                let start_pc = session.pc;
+                if session.halted || session.pc >= session.program.instructions.len() {
+                    session.halted = true;
+                    false
+                } else if matches!(session.program.instructions.get(session.pc), Some(InstructionCode::Call { .. })) {
+                    debug_run_until(session, |s| s.halted || s.pc >= s.program.instructions.len() ||
+                        (s.vm.calls.len() <= depth && s.pc != start_pc))
+                } else {
+                    match step_vm(&session.program, &mut session.vm, &mut session.pc, &session.pressed_keys) {
+                        Ok(halted) => {
+                            session.steps += 1;
+                            session.halted = halted || session.pc >= session.program.instructions.len();
+                            true
+                        }
+                        Err(e) => {
+                            session.last_error = Some(e);
+                            session.halted = true;
+                            false
+                        }
+                    }
+                }
+            }
+            "out" => {
+                if session.vm.calls.is_empty() {
+                    session.halted = true;
+                    false
+                } else {
+                    let depth = session.vm.calls.len();
+                    debug_run_until(session, |s| s.halted || s.pc >= s.program.instructions.len() || s.vm.calls.len() < depth)
+                }
+            }
+            _ => false,
+        };
+        debug_state_json(session, result && !session.halted)
+    })
+}
+
+#[wasm_bindgen]
+pub fn debug_step_over() -> String {
+    debug_step_mode("over")
+}
+
+#[wasm_bindgen]
+pub fn debug_step_out() -> String {
+    debug_step_mode("out")
+}
+
+#[wasm_bindgen]
+pub fn debug_run_to_pc(target_pc: usize) -> String {
+    DEBUG_SESSION.with(|slot| {
+        let mut slot = slot.borrow_mut();
+        let Some(session) = slot.as_mut() else {
+            return serde_json::json!({"halted":true,"paused":false,"error":"No active debug session."}).to_string();
+        };
+        let hit = debug_run_until(session, |s| s.pc == target_pc);
+        debug_state_json(session, hit && !session.halted)
+    })
+}
+
 #[wasm_bindgen]
 pub fn debug_continue(breakpoints: &str) -> String {
     let pcs = breakpoints.split(',').filter_map(|s| s.trim().parse::<usize>().ok()).collect::<std::collections::HashSet<_>>();
