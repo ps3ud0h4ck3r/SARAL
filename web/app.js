@@ -1,4 +1,4 @@
-import init, { check_source, compile_source, run_source, run_source_with_keys, version, debug_start, debug_step, debug_continue, debug_stop, debug_program, debug_step_over, debug_step_out, debug_run_to_pc, debug_evaluate } from "./pkg/saral.js";
+import init, { check_source, compile_source, run_source, run_source_with_keys, version, debug_start, debug_step, debug_continue, debug_stop, debug_program, debug_step_over, debug_step_out, debug_run_to_pc, debug_evaluate, debug_set_variable } from "./pkg/saral.js";
 
 const starter = `GAME "SARAL Web"
 BACKGROUND "assets/background.png"
@@ -156,6 +156,35 @@ function configureDebugBreakpoint(line) {
   };
 }
 
+function editDebugVariable(name){
+  if(!debuggerState.active || debuggerState.halted) return;
+  const current=debuggerState.variables?.[name];
+  const value=current?.value ?? current ?? "";
+  openModal("Edit Variable • "+name,
+    '<label>Variable<input id="editVarName" value="'+escapeHtml(name)+'" disabled></label>'+
+    '<label>New value<input id="editVarValue" value="'+escapeHtml(String(value))+'" placeholder="42, true, \\"hello\\", etc."></label>'+
+    '<small class="modal-hint">Enter a SARAL expression. The paused VM will be updated immediately.</small>'+
+    '<div class="modal-actions"><button class="btn play" id="saveVar">Apply Value</button></div>');
+  document.getElementById("saveVar").onclick=()=>{
+    const expr=document.getElementById("editVarValue")?.value.trim();
+    if(!expr) return;
+    try{
+      const state=JSON.parse(debug_set_variable(name,expr));
+      if(state.error){
+        setStatus("Variable edit failed: "+state.error);
+        return;
+      }
+      applyDebugState(state);
+      closeModal();
+      evaluateDebugWatches();
+      setStatus(name+" updated to "+String(state.edit?.value ?? ""));
+      renderDebugger();
+    }catch{
+      setStatus("Variable edit failed");
+    }
+  };
+}
+
 function renderDebugger() {
   const panel=document.getElementById("debuggerPanel");
   if(!panel) return;
@@ -177,7 +206,7 @@ function renderDebugger() {
   const vars=Object.entries(debuggerState.variables||{});
   const temps=Object.entries(debuggerState.temporaries||{});
   document.getElementById("debugVariables").innerHTML =
-    (vars.length ? vars.map(([k,v])=>'<button type="button" class="debug-row inspect-variable" data-watch-expression="'+escapeHtml(k)+'"><b>'+escapeHtml(k)+'</b><span>'+escapeHtml(String(v.value ?? v))+'</span></button>').join("") :
+    (vars.length ? vars.map(([k,v])=>'<div class="debug-row variable-inspect-row"><button type="button" class="inspect-variable" data-watch-expression="'+escapeHtml(k)+'"><b>'+escapeHtml(k)+'</b><span>'+escapeHtml(String(v.value ?? v))+'</span></button><button type="button" class="debug-edit-variable" data-edit-variable="'+escapeHtml(k)+'" title="Edit '+escapeHtml(k)+'">✎</button></div>').join("") :
     '<div class="debug-empty">No runtime variables yet.</div>') +
     (temps.length ? '<div class="debug-subtitle">Temporaries</div>'+temps.map(([k,v])=>'<div class="debug-row"><b>%'+escapeHtml(k)+'</b><span>'+escapeHtml(String(v.value ?? v))+'</span></div>').join("") : '') +
     '<div class="debug-subtitle">Watch</div><div class="watch-add"><input id="debugWatchInput" placeholder="e.g. score + 10" value=""><button id="debugWatchAdd">＋ Watch</button></div>' +
@@ -195,6 +224,7 @@ function renderDebugger() {
   document.querySelectorAll("[data-frame-watch]").forEach(b=>b.onclick=()=>addDebugWatch(b.dataset.frameWatch));
   document.querySelectorAll(".inspect-variable").forEach(b=>b.onclick=()=>addDebugWatch(b.dataset.watchExpression));
   document.querySelectorAll(".inspect-variable").forEach(b=>{ if(!b.title) b.title="Inspect "+(b.dataset.watchExpression||"value"); });
+  document.querySelectorAll("[data-edit-variable]").forEach(b=>b.onclick=()=>editDebugVariable(b.dataset.editVariable));
   document.getElementById("debugWatchAdd")?.addEventListener("click",()=>{
     const input=document.getElementById("debugWatchInput");
     if(input?.value.trim()) addDebugWatch(input.value.trim());
