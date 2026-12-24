@@ -229,9 +229,20 @@ pub fn compile(ir: &IrProgram) -> Result<Program, String> {
             },
             Instruction::FunctionStart { .. } => continue,
             Instruction::Call { name, arguments } => {
-                let (target, parameters) = functions
-                    .get(name)
-                    .ok_or_else(|| format!("Unknown function '{}'", name))?;
+                let (target, parameters) = match functions.get(name) {
+                    Some(value) => value,
+                    None => {
+                        let suggestion = functions.keys()
+                            .filter_map(|candidate| {
+                                let distance = edit_distance(name, candidate);
+                                if distance <= 3 { Some((distance, candidate)) } else { None }
+                            })
+                            .min_by_key(|(distance, _)| *distance)
+                            .map(|(_, candidate)| format!(" Did you mean '{}'?", candidate))
+                            .unwrap_or_default();
+                        return Err(format!("Unknown function '{}'.{}", name, suggestion));
+                    }
+                };
                 if arguments.len() != parameters.len() {
                     return Err(format!(
                         "Function '{}' expects {} argument(s), got {}",
@@ -327,6 +338,18 @@ pub fn compile(ir: &IrProgram) -> Result<Program, String> {
     }
 
     Ok(Program { instructions, instruction_lines })
+}
+
+fn edit_distance(a: &str, b: &str) -> usize {
+    let mut prev: Vec<usize> = (0..=b.chars().count()).collect();
+    for (i, ca) in a.chars().enumerate() {
+        let mut curr=vec![i+1;b.chars().count()+1];
+        for (j, cb) in b.chars().enumerate() {
+            curr[j+1]=(prev[j+1]+1).min(curr[j]+1).min(prev[j]+usize::from(ca!=cb));
+        }
+        prev=curr;
+    }
+    *prev.last().unwrap_or(&0)
 }
 
 impl std::fmt::Display for InstructionCode {
