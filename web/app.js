@@ -64,6 +64,8 @@ let debuggerState = {
   temporaries: {},
   watches: [],
   watchResults: {},
+  evaluationHistory: [],
+  objects: {},
   breakpointConfigs: {},
   variableBaselines: {},
   breakOnExceptions: true,
@@ -107,6 +109,7 @@ function applyDebugState(raw) {
   debuggerState.stack = state.stack || [];
   debuggerState.instruction = state.instruction || "<halted>";
   debuggerState.output = state.output || "";
+  debuggerState.objects = state.objects || {};
   debuggerState.error = state.error || null;
   debuggerState.halted = !!state.halted;
   if (debuggerState.active && !state.line) debuggerState.line = debugPcToLine(debuggerState.pc);
@@ -221,12 +224,70 @@ function renderDebugGutter() {
   });
 }
 
+function renderAdvancedDebuggerInspector(){
+  const variables=document.getElementById("debugVariables");
+  if(!variables) return;
+  let panel=document.getElementById("advancedInspect");
+  if(!panel){
+    panel=document.createElement("div");
+    panel.id="advancedInspect";
+    panel.className="advanced-inspect";
+    variables.parentElement?.appendChild(panel);
+  }
+  const vars=debuggerState.variables||{};
+  const lists=Object.entries(vars).filter(([k,v])=>v?.type==="list");
+  const objects=Object.entries(debuggerState.objects||{});
+  panel.innerHTML=
+    '<div class="debug-subtitle">Expression Evaluator</div>'+
+    '<div class="watch-add"><input id="advancedExpr" placeholder="score * 2 + 5, items[2], LENGTH(name)"><button id="advancedExprBtn">Evaluate</button></div>'+
+    '<div id="advancedExprResult" class="debug-eval-result"></div>'+
+    '<div class="debug-subtitle">Array / List Inspector</div>'+
+    (lists.length ? lists.map(([name,v])=>'<details open class="debug-tree"><summary><b>'+escapeHtml(name)+'</b> <small>list</small></summary><div class="debug-tree-children">'+renderAdvancedList(name,v.value)+'</div></details>').join("") : '<div class="debug-empty">No lists in scope.</div>')+
+    '<div class="debug-subtitle">Object Property Inspector</div>'+
+    (objects.length ? objects.map(([name,obj])=>'<details open class="debug-tree"><summary><b>'+escapeHtml(name)+'</b> <small>object</small></summary><div class="debug-tree-children">'+Object.entries(obj||{}).map(([key,val])=>'<button type="button" class="debug-tree-item" data-advanced-watch="'+escapeHtml(name+"."+key)+'"><span>'+escapeHtml(key)+'</span><code>'+escapeHtml(String(val))+'</code></button>').join("")+'</div></details>').join("") : '<div class="debug-empty">No runtime objects yet.</div>');
+  const input=document.getElementById("advancedExpr");
+  const run=()=>{
+    const expression=input?.value.trim();
+    if(!expression) return;
+    try{
+      const result=JSON.parse(debug_evaluate(expression));
+      document.getElementById("advancedExprResult").textContent=result.ok ? result.type+": "+result.value : "Error: "+result.error;
+      debuggerState.evaluationHistory=[...(debuggerState.evaluationHistory||[]),{expression,...result}].slice(-20);
+    }catch{
+      document.getElementById("advancedExprResult").textContent="Evaluation failed";
+    }
+  };
+  document.getElementById("advancedExprBtn")?.addEventListener("click",run);
+  input?.addEventListener("keydown",e=>{if(e.key==="Enter")run();});
+  panel.querySelectorAll("[data-advanced-watch]").forEach(b=>b.addEventListener("click",()=>addDebugWatch(b.dataset.advancedWatch)));
+}
+function renderAdvancedList(name,value){
+  const items=Array.isArray(value)?value:[];
+  if(!items.length) return '<div class="debug-empty">Empty list</div>';
+  return items.map((value,index)=>{
+    if(Array.isArray(value)) return '<details class="debug-tree"><summary>['+index+'] list</summary><div class="debug-tree-children">'+renderAdvancedList(name+"["+index+"]",value)+'</div></details>';
+    return '<button type="button" class="debug-tree-item" data-advanced-watch="'+escapeHtml(name+"["+index+"]")+'"><span>['+index+']</span><code>'+escapeHtml(String(value))+'</code></button>';
+  }).join("");
+}
+function renderInlineDebugValues(){
+  const host=document.getElementById("inlineValues");
+  if(!host) return;
+  if(!debuggerState.active){host.innerHTML="";return;}
+  const vars=Object.entries(debuggerState.variables||{});
+  const source=code.value.split(/\r?\n/);
+  host.innerHTML=source.map((line,index)=>{
+    const hits=vars.filter(([name])=>line.includes(name));
+    const values=hits.slice(0,3).map(([name,v])=>'<span class="inline-debug-value">'+escapeHtml(name)+' = '+escapeHtml(String(v.value??v))+'</span>').join(" ");
+    return '<div class="inline-debug-row" style="top:'+((index*1.55)+0.25)+'em">'+values+'</div>';
+  }).join("");
+}
 function debugStart() {
   debuggerState.active=true;
   debuggerState.executable=executableLines(code.value);
   debuggerState.line=debuggerState.executable[0]?.i || 0;
   debuggerState.lastRunOutput="";
   debuggerState.watchResults={};
+  debuggerState.evaluationHistory=[];
   debuggerState.lastBreakpointEvent=null;
   debuggerState.debugLogs=[];
   try {
