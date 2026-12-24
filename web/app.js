@@ -74,19 +74,13 @@ function executableLines(source) {
 }
 
 function debugLineToPc(line) {
-  const list = debuggerState.executable;
-  if (!list.length || !debuggerState.instructions.length) return null;
-  const idx = list.findIndex(x=>x.i===line);
-  if (idx < 0) return null;
-  const ratio = idx / Math.max(1, list.length - 1);
-  const pc = Math.round(ratio * Math.max(0, debuggerState.instructions.length - 1));
-  return debuggerState.instructions[pc]?.pc ?? null;
+  const exact = debuggerState.instructions.find(x => Number(x.line) === Number(line) + 1);
+  return exact ? exact.pc : null;
 }
 
 function debugPcToLine(pc) {
-  if (!debuggerState.instructions.length || !debuggerState.executable.length) return 0;
-  const idx = Math.round((pc / Math.max(1, debuggerState.instructions.length - 1)) * Math.max(0, debuggerState.executable.length - 1));
-  return debuggerState.executable[Math.max(0, Math.min(debuggerState.executable.length - 1, idx))]?.i ?? 0;
+  const item = debuggerState.instructions.find(x => Number(x.pc) === Number(pc));
+  return item ? Math.max(0, Number(item.line) - 1) : 0;
 }
 
 function applyDebugState(raw) {
@@ -94,13 +88,14 @@ function applyDebugState(raw) {
   try { state = typeof raw === "string" ? JSON.parse(raw) : raw; } catch { state = {error:"Invalid debugger response"}; }
   debuggerState.pc = Number(state.pc || 0);
   debuggerState.steps = Number(state.steps || 0);
+  debuggerState.line = Math.max(0, Number(state.line || 1) - 1);
   debuggerState.variables = state.variables || {};
   debuggerState.stack = state.stack || [];
   debuggerState.instruction = state.instruction || "<halted>";
   debuggerState.output = state.output || "";
   debuggerState.error = state.error || null;
   debuggerState.halted = !!state.halted;
-  if (debuggerState.active) debuggerState.line = debugPcToLine(debuggerState.pc);
+  if (debuggerState.active && !state.line) debuggerState.line = debugPcToLine(debuggerState.pc);
   if (debuggerState.output) {
     const parsed = parseCommands(debuggerState.output);
     show(parsed.text || "(program finished with no text output)");
