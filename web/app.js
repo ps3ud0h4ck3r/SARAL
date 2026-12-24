@@ -1885,7 +1885,7 @@ function initProjectSystemUI() {
   const host=document.getElementById("projectFilesHost");
   if(host && window.SaralProjectSystem) window.SaralProjectSystem.mount(host);
   document.getElementById("filesBtn")?.addEventListener("click",()=>document.getElementById("projectFilesCard")?.scrollIntoView({behavior:"smooth",block:"center"}));
-  document.getElementById("assetsBtn")?.addEventListener("click",()=>document.getElementById("projectFilesCard")?.scrollIntoView({behavior:"smooth",block:"center"}));
+  document.getElementById("assetsBtn")?.addEventListener("click",()=>window.SaralProjectSystem?.showAssets());
   window.addEventListener("saral:file-open",e=>{ if(e.detail?.path) setStatus("Editing "+e.detail.path); });
 }
 
