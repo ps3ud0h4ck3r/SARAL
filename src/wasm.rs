@@ -155,6 +155,7 @@ struct DebugSession {
     pc: usize,
     steps: usize,
     pressed_keys: std::collections::HashSet<String>,
+    source_lines: Vec<usize>,
     halted: bool,
     last_error: Option<String>,
 }
@@ -165,14 +166,109 @@ thread_local! {
 }
 
 #[cfg(target_arch = "wasm32")]
+fn debug_anchor_keyword(instruction: &bytecode::InstructionCode) -> Option<&'static [&'static str]> {
+    use bytecode::InstructionCode::*;
+    Some(match instruction {
+        Store { .. } => &["SET", "REMEMBER"],
+        Print(_) => &["SHOW", "CALCULATE", "REPLY"],
+        Solve { .. } => &["SOLVE"],
+        Graph { .. } => &["GRAPH"],
+        Input { .. } => &["ASK"],
+        MathCall { .. } => &["CALCULATE", "SET", "SHOW"],
+        Call { .. } => &["CALL"],
+        ClearScreen => &["CLEAR"],
+        Wait(_) => &["WAIT"],
+        DrawCircle { .. } | DrawRectangle { .. } => &["DRAW"],
+        GameStart { .. } => &["GAME"],
+        CreatePlayer { .. } => &["PLAYER"],
+        CreateObject { .. } => &["OBJECT"],
+        Position { .. } => &["POSITION"],
+        Move { .. } => &["MOVE"],
+        Velocity { .. } => &["VELOCITY"],
+        Boundary { .. } => &["BOUNDARY"],
+        Score(_) => &["SCORE"],
+        Lives(_) => &["LIVES"],
+        GameOver => &["GAME OVER"],
+        Restart => &["RESTART"],
+        Random { .. } => &["RANDOM"],
+        Touches { .. } => &["TOUCHES"],
+        KeyPressed { .. } => &["KEY"],
+        Sprite { .. } => &["SPRITE"],
+        Background { .. } => &["BACKGROUND"],
+        Sound { .. } => &["SOUND"],
+        Music { .. } => &["MUSIC"],
+        StopMusic => &["STOP MUSIC"],
+        SceneStart { .. } => &["SCENE"],
+        EventHandler { .. } | UserSaysHandler { .. } => &["WHEN", "USER"],
+        Emit(_) => &["EMIT"],
+        QuizStart { .. } => &["QUIZ"],
+        QuizQuestion { .. } => &["QUESTION"],
+        QuizOptions { .. } => &["OPTIONS"],
+        QuizAnswer { .. } => &["ANSWER"],
+        QuizScore { .. } => &["POINTS"],
+        QuizTimer { .. } => &["TIMER"],
+        QuizRandomize => &["RANDOMIZE"],
+        Flashcard { .. } => &["FLASHCARD"],
+        LessonStart { .. } => &["LESSON"],
+        BotStart { .. } => &["BOT"],
+        Reply(_) => &["REPLY"],
+        Remember { .. } => &["REMEMBER"],
+        _ => return None,
+    })
+}
+
+#[cfg(target_arch = "wasm32")]
+fn debug_source_map(source: &str, program: &bytecode::Program) -> Vec<usize> {
+    let lines = source.lines().enumerate().map(|(i,l)| (i + 1, l.trim().to_ascii_uppercase())).collect::<Vec<_>>();
+    let mut cursor = 0usize;
+    let mut anchors: Vec<(usize, usize)> = Vec::new();
+
+    for (pc, instruction) in program.instructions.iter().enumerate() {
+        let Some(keywords) = debug_anchor_keyword(instruction) else { continue; };
+        let mut found = None;
+        for idx in cursor..lines.len() {
+            let text = &lines[idx].1;
+            if keywords.iter().any(|k| {
+                text == *k || text.starts_with(&format!("{} ", k)) || text.starts_with(&format!("{}:", k))
+            }) {
+                found = Some(idx);
+                break;
+            }
+        }
+        if let Some(idx) = found {
+            cursor = idx;
+            anchors.push((pc, lines[idx].0));
+        }
+    }
+
+    if anchors.is_empty() {
+        let fallback = lines.iter().find(|(_,l)| !l.is_empty()).map(|x| x.0).unwrap_or(1);
+        return vec![fallback; program.instructions.len()];
+    }
+
+    let mut map = vec![anchors.last().unwrap().1; program.instructions.len()];
+    for (i, &(pc, line)) in anchors.iter().enumerate() {
+        let end = anchors.get(i + 1).map(|x| x.0).unwrap_or(program.instructions.len());
+        let start = if i == 0 { 0 } else { anchors[i - 1].0 + 1 };
+        for slot in start..end {
+            if slot < map.len() { map[slot] = line; }
+        }
+        if pc < map.len() { map[pc] = line; }
+    }
+    map
+}
+
+#[cfg(target_arch = "wasm32")]
 fn debug_state_json(session: &DebugSession, breakpoint_hit: bool) -> String {
     let instruction = session.program.instructions.get(session.pc).map(|i| i.to_string()).unwrap_or_else(|| "<halted>".into());
+    let source_line = session.source_lines.get(session.pc).copied().unwrap_or(0);
     let variables = session.vm.vars.iter().map(|(k,v)| (k.clone(), v.to_string())).collect::<std::collections::HashMap<_,_>>();
     let stack = session.vm.calls.iter().rev().map(|f| {
         serde_json::json!({"return_pc": f.return_pc, "bindings": f.bindings.iter().map(|(n,v)| (n.clone(), v.as_ref().map(|x| x.to_string()))).collect::<std::collections::HashMap<_,_>>()})
     }).collect::<Vec<_>>();
     serde_json::json!({
         "pc": session.pc,
+        "line": source_line,
         "instruction": instruction,
         "halted": session.halted || session.pc >= session.program.instructions.len(),
         "paused": !session.halted && session.pc < session.program.instructions.len(),
@@ -199,6 +295,7 @@ pub fn debug_start(source: &str, keys: &str) -> String {
                 pc: 0,
                 steps: 0,
                 pressed_keys: pressed,
+                source_lines: debug_source_map(source, &program),
                 halted: false,
                 last_error: None,
             };
@@ -288,7 +385,12 @@ pub fn debug_stop() -> String {
 pub fn debug_program(source: &str) -> String {
     match compile_internal(source) {
         Ok(program) => {
-            let instructions = program.instructions.iter().enumerate().map(|(pc,i)| serde_json::json!({"pc":pc,"instruction":i.to_string()})).collect::<Vec<_>>();
+            let source_lines = debug_source_map(source, &program);
+            let instructions = program.instructions.iter().enumerate().map(|(pc,i)| serde_json::json!({
+                "pc":pc,
+                "line":source_lines.get(pc).copied().unwrap_or(0),
+                "instruction":i.to_string()
+            })).collect::<Vec<_>>();
             serde_json::json!({"instructions":instructions}).to_string()
         }
         Err(e) => serde_json::json!({"error":e}).to_string()
