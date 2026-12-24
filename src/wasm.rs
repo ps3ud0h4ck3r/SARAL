@@ -44,10 +44,22 @@ fn compile_internal(source: &str) -> Result<bytecode::Program, String> {
 }
 
 #[derive(Clone)]
+#[derive(Clone)]
+struct GameObject {
+    kind: String,
+    x: f64,
+    y: f64,
+    vx: f64,
+    vy: f64,
+    sprite: Option<String>,
+}
+
+#[derive(Clone)]
 struct Vm {
     vars: HashMap<String, Value>,
     temps: HashMap<usize, Value>,
     calls: Vec<Frame>,
+    objects: HashMap<String, GameObject>,
     output: String,
     rng: u64,
     score: f64,
@@ -106,11 +118,11 @@ fn step_vm(
             InstructionCode::DrawCircle{radius,x,y}=>{vm.output.push_str(&format!("@CIRCLE|{}|{}|{}\n",vm.resolve(x)?,vm.resolve(y)?,vm.resolve(radius)?));*pc+=1;}
             InstructionCode::DrawRectangle{width,height,x,y}=>{vm.output.push_str(&format!("@RECT|{}|{}|{}|{}\n",vm.resolve(x)?,vm.resolve(y)?,vm.resolve(width)?,vm.resolve(height)?));*pc+=1;}
             InstructionCode::GameStart{name}=>{vm.output.push_str(&format!("@GAME|{}\n",vm.resolve(name)?));*pc+=1;}
-            InstructionCode::CreatePlayer{name}=>{vm.output.push_str(&format!("@PLAYER|{}\n",name));*pc+=1;}
-            InstructionCode::CreateObject{name}=>{vm.output.push_str(&format!("@OBJECT|{}\n",name));*pc+=1;}
-            InstructionCode::Position{name,x,y}=>{vm.output.push_str(&format!("@POSITION|{}|{}|{}\n",name,vm.resolve(x)?,vm.resolve(y)?));*pc+=1;}
-            InstructionCode::Move{name,x,y}=>{vm.output.push_str(&format!("@MOVE|{}|{}|{}\n",name,vm.resolve(x)?,vm.resolve(y)?));*pc+=1;}
-            InstructionCode::Velocity{name,x,y}=>{vm.output.push_str(&format!("@VELOCITY|{}|{}|{}\n",name,vm.resolve(x)?,vm.resolve(y)?));*pc+=1;}
+            InstructionCode::CreatePlayer{name}=>{vm.objects.entry(name.clone()).or_insert(GameObject{kind:"player".into(),x:0.0,y:0.0,vx:0.0,vy:0.0,sprite:None});vm.output.push_str(&format!("@PLAYER|{}\n",name));*pc+=1;}
+            InstructionCode::CreateObject{name}=>{vm.objects.entry(name.clone()).or_insert(GameObject{kind:"object".into(),x:0.0,y:0.0,vx:0.0,vy:0.0,sprite:None});vm.output.push_str(&format!("@OBJECT|{}\n",name));*pc+=1;}
+            InstructionCode::Position{name,x,y}=>{let xv=number(vm.resolve(x)?,"POSITION")?;let yv=number(vm.resolve(y)?,"POSITION")?;let o=vm.objects.entry(name.clone()).or_insert(GameObject{kind:"object".into(),x:0.0,y:0.0,vx:0.0,vy:0.0,sprite:None});o.x=xv;o.y=yv;vm.output.push_str(&format!("@POSITION|{}|{}|{}\n",name,xv,yv));*pc+=1;}
+            InstructionCode::Move{name,x,y}=>{let xv=number(vm.resolve(x)?,"MOVE")?;let yv=number(vm.resolve(y)?,"MOVE")?;let o=vm.objects.entry(name.clone()).or_insert(GameObject{kind:"object".into(),x:0.0,y:0.0,vx:0.0,vy:0.0,sprite:None});o.x=xv;o.y=yv;vm.output.push_str(&format!("@MOVE|{}|{}|{}\n",name,xv,yv));*pc+=1;}
+            InstructionCode::Velocity{name,x,y}=>{let xv=number(vm.resolve(x)?,"VELOCITY")?;let yv=number(vm.resolve(y)?,"VELOCITY")?;let o=vm.objects.entry(name.clone()).or_insert(GameObject{kind:"object".into(),x:0.0,y:0.0,vx:0.0,vy:0.0,sprite:None});o.vx=xv;o.vy=yv;vm.output.push_str(&format!("@VELOCITY|{}|{}|{}\n",name,xv,yv));*pc+=1;}
             InstructionCode::Wait(_)=>{*pc+=1;}
             InstructionCode::Boundary{name,min_x,max_x,min_y,max_y}=>{vm.output.push_str(&format!("@BOUNDARY|{}|{}|{}|{}|{}\\n",name,vm.resolve(min_x)?,vm.resolve(max_x)?,vm.resolve(min_y)?,vm.resolve(max_y)?));*pc+=1;}
             InstructionCode::GameOver=>{vm.output.push_str("@GAME_OVER\\n");*pc+=1;}
@@ -135,7 +147,7 @@ fn step_vm(
 }
 
 fn execute(program: &bytecode::Program, pressed_keys: &std::collections::HashSet<String>) -> Result<String, String> {
-    let mut vm = Vm { vars: HashMap::new(), temps: HashMap::new(), calls: Vec::new(),
+    let mut vm = Vm { vars: HashMap::new(), temps: HashMap::new(), calls: Vec::new(), objects: HashMap::new(),
         output: String::new(), rng: 0x9E3779B97F4A7C15, score: 0.0, lives: 0.0 };
     let mut pc = 0usize;
     let mut steps = 0usize;
@@ -181,7 +193,7 @@ fn debug_state_json(session: &DebugSession, breakpoint_hit: bool) -> String {
     }).collect::<Vec<_>>();
     let temporaries = session.vm.temps.iter().map(|(k,v)| (k.to_string(), debug_value_json(v))).collect::<std::collections::HashMap<_,_>>();
     let variables = session.vm.vars.iter().map(|(k,v)| (k.clone(), debug_value_json(v))).collect::<std::collections::HashMap<_,_>>();
-    let objects = debug_objects_from_output(&session.vm.output);
+    let objects = session.vm.objects.iter().map(|(name,o)| (name.clone(), serde_json::json!({"type":"object","kind":o.kind,"x":o.x,"y":o.y,"vx":o.vx,"vy":o.vy,"sprite":o.sprite}))).collect::<std::collections::HashMap<_,_>>();
     serde_json::json!({
         "pc": session.pc,
         "line": source_line,
@@ -208,7 +220,7 @@ pub fn debug_start(source: &str, keys: &str) -> String {
         Ok(program) => {
             let session = DebugSession {
                 program,
-                vm: Vm { vars: HashMap::new(), temps: HashMap::new(), calls: Vec::new(),
+                vm: Vm { vars: HashMap::new(), temps: HashMap::new(), calls: Vec::new(), objects: HashMap::new(),
                     output: String::new(), rng: 0x9E3779B97F4A7C15, score: 0.0, lives: 0.0 },
                 pc: 0,
                 steps: 0,
