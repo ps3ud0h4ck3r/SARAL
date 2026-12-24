@@ -4,14 +4,14 @@ use wasm_bindgen::prelude::*;
 use crate::ast::BinaryOperator;
 use crate::bytecode::{self, InstructionCode};
 use crate::ir::{Operand, Value};
-use crate::{lexer, lower, parser};
+use crate::{diagnostics, lexer, lower, parser};
 
 #[wasm_bindgen]
 pub fn version() -> String { crate::VERSION.to_string() }
 
 #[wasm_bindgen]
 pub fn check_source(source: &str) -> String {
-    match compile_internal(source) { Ok(_) => "OK".into(), Err(e) => e }
+    match compile_internal(source) { Ok(_) => "OK".into(), Err(e) => diagnostics::enhance_parse_error(source, &e) }
 }
 
 #[wasm_bindgen]
