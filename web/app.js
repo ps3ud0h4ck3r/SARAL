@@ -1,4 +1,4 @@
-import init, { check_source, compile_source, run_source, run_source_with_keys, version } from "./pkg/saral.js";
+import init, { check_source, compile_source, run_source, run_source_with_keys, version, debug_start, debug_step, debug_continue, debug_stop, debug_program } from "./pkg/saral.js";
 
 const starter = `GAME "SARAL Web"
 BACKGROUND "assets/background.png"
@@ -54,10 +54,18 @@ let audio = new Map();
 
 let debuggerState = {
   active: false,
-  line: 0,
+  pc: 0,
+  steps: 0,
   breakpoints: new Set(),
+  pcBreakpoints: new Set(),
   executable: [],
-  lastRunOutput: ""
+  instructions: [],
+  variables: {},
+  stack: [],
+  instruction: "<not started>",
+  output: "",
+  error: null,
+  halted: false
 };
 
 function executableLines(source) {
@@ -65,23 +73,40 @@ function executableLines(source) {
     .filter(x=>x.text && !x.text.startsWith("//") && !x.text.startsWith("#"));
 }
 
-function debugFunctions(source) {
-  return source.split(/\r?\n/).map((text,i)=>({text:text.trim(),line:i+1}))
-    .filter(x=>/^FUNCTION\s+/i.test(x.text) || /^WHEN\s+/i.test(x.text));
+function debugLineToPc(line) {
+  const list = debuggerState.executable;
+  if (!list.length || !debuggerState.instructions.length) return null;
+  const idx = list.findIndex(x=>x.i===line);
+  if (idx < 0) return null;
+  const ratio = idx / Math.max(1, list.length - 1);
+  const pc = Math.round(ratio * Math.max(0, debuggerState.instructions.length - 1));
+  return debuggerState.instructions[pc]?.pc ?? null;
 }
 
-function debugVariables(source, upto) {
-  const vars = new Map();
-  const lines = source.split(/\r?\n/);
-  for(let i=0;i<=upto && i<lines.length;i++){
-    const raw=lines[i], t=raw.trim();
-    if(!t || t.startsWith("//") || t.startsWith("#")) continue;
-    const m=t.match(/^([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.+)$/);
-    if(m) vars.set(m[1],m[2]);
-    const score=t.match(/^SCORE\s+(.+)$/i);
-    if(score) vars.set("SCORE",score[1]);
+function debugPcToLine(pc) {
+  if (!debuggerState.instructions.length || !debuggerState.executable.length) return 0;
+  const idx = Math.round((pc / Math.max(1, debuggerState.instructions.length - 1)) * Math.max(0, debuggerState.executable.length - 1));
+  return debuggerState.executable[Math.max(0, Math.min(debuggerState.executable.length - 1, idx))]?.i ?? 0;
+}
+
+function applyDebugState(raw) {
+  let state;
+  try { state = typeof raw === "string" ? JSON.parse(raw) : raw; } catch { state = {error:"Invalid debugger response"}; }
+  debuggerState.pc = Number(state.pc || 0);
+  debuggerState.steps = Number(state.steps || 0);
+  debuggerState.variables = state.variables || {};
+  debuggerState.stack = state.stack || [];
+  debuggerState.instruction = state.instruction || "<halted>";
+  debuggerState.output = state.output || "";
+  debuggerState.error = state.error || null;
+  debuggerState.halted = !!state.halted;
+  if (debuggerState.active) debuggerState.line = debugPcToLine(debuggerState.pc);
+  if (debuggerState.output) {
+    const parsed = parseCommands(debuggerState.output);
+    show(parsed.text || "(program finished with no text output)");
+    drawCommands(parsed.commands);
   }
-  return [...vars.entries()];
+  return state;
 }
 
 function renderDebugger() {
@@ -89,20 +114,30 @@ function renderDebugger() {
   if(!panel) return;
   panel.hidden=!debuggerState.active;
   const source=code.value;
-  const list=debuggerState.executable;
-  const current=list.findIndex(x=>x.i===debuggerState.line);
-  document.getElementById("debugLocation").textContent=
-    debuggerState.active ? "Line "+(debuggerState.line+1)+" of "+source.split(/\r?\n/).length : "Ready to debug";
+  debuggerState.executable=executableLines(source);
+  document.getElementById("debugLocation").textContent = debuggerState.active
+    ? "PC "+debuggerState.pc+" • "+(debuggerState.halted ? "Halted" : "Paused")+" • "+debuggerState.steps+" steps"
+    : "Ready to debug";
   const bp=[...debuggerState.breakpoints].sort((x,y)=>x-y);
-  document.getElementById("breakpointList").innerHTML=bp.length
-    ? bp.map(n=>'<button class="debug-row breakpoint-row" data-debug-line="'+n+'">● Line '+(n+1)+'</button>').join("")
+  document.getElementById("breakpointList").innerHTML = bp.length
+    ? bp.map(n=>'<button class="debug-row breakpoint-row" data-debug-line="'+n+'">● Line '+(n+1)+' → PC '+(debugLineToPc(n) ?? "?")+'</button>').join("")
     : '<div class="debug-empty">Click a line number to add a breakpoint.</div>';
-  document.getElementById("debugVariables").innerHTML=debugVariables(source,debuggerState.line).map(([k,v])=>'<div class="debug-row"><b>'+escapeHtml(k)+'</b><span>'+escapeHtml(v)+'</span></div>').join("") || '<div class="debug-empty">No variables yet.</div>';
-  const funcs=debugFunctions(source).filter(x=>x.line-1<=debuggerState.line);
-  document.getElementById("debugStack").innerHTML=(funcs.length?funcs.slice(-8).reverse():[{line:1,text:"main"}]).map(x=>'<div class="debug-row"><span>'+escapeHtml(x.text||"main")+'</span><small>line '+x.line+'</small></div>').join("");
-  document.getElementById("debugConsole").textContent=debuggerState.lastRunOutput || "Debugger ready.";
+  const vars=Object.entries(debuggerState.variables||{});
+  document.getElementById("debugVariables").innerHTML =
+    (vars.length ? vars.map(([k,v])=>'<div class="debug-row"><b>'+escapeHtml(k)+'</b><span>'+escapeHtml(String(v))+'</span></div>').join("") :
+    '<div class="debug-empty">No runtime variables yet.</div>');
+  document.getElementById("debugStack").innerHTML =
+    (debuggerState.stack.length ? debuggerState.stack.map((f,i)=>'<div class="debug-row"><span>Frame '+i+'</span><small>return PC '+f.return_pc+'</small></div>').join("") :
+    '<div class="debug-row"><span>main</span><small>PC '+debuggerState.pc+'</small></div>');
+  document.getElementById("debugConsole").textContent =
+    debuggerState.error ? "Runtime error: "+debuggerState.error :
+    "PC "+debuggerState.pc+"\n"+debuggerState.instruction+(debuggerState.output ? "\n\n"+debuggerState.output : "");
   document.querySelectorAll("#breakpointList [data-debug-line]").forEach(b=>b.onclick=()=>{
-    debuggerState.breakpoints.delete(Number(b.dataset.debugLine)); renderDebugger(); renderDebugGutter();
+    const n=Number(b.dataset.debugLine);
+    debuggerState.breakpoints.delete(n);
+    const pc=debugLineToPc(n);
+    if(pc!==null) debuggerState.pcBreakpoints.delete(pc);
+    renderDebugger(); renderDebugGutter();
   });
   renderDebugGutter();
 }
@@ -116,7 +151,15 @@ function renderDebugGutter() {
   }).join("");
   lines.querySelectorAll(".debug-line").forEach(b=>b.onclick=()=>{
     const n=Number(b.dataset.debugLine);
-    debuggerState.breakpoints.has(n)?debuggerState.breakpoints.delete(n):debuggerState.breakpoints.add(n);
+    if(debuggerState.breakpoints.has(n)){
+      debuggerState.breakpoints.delete(n);
+      const pc=debugLineToPc(n);
+      if(pc!==null) debuggerState.pcBreakpoints.delete(pc);
+    } else {
+      debuggerState.breakpoints.add(n);
+      const pc=debugLineToPc(n);
+      if(pc!==null) debuggerState.pcBreakpoints.add(pc);
+    }
     renderDebugGutter(); renderDebugger();
   });
 }
@@ -126,14 +169,26 @@ function debugStart() {
   debuggerState.executable=executableLines(code.value);
   debuggerState.line=debuggerState.executable[0]?.i || 0;
   debuggerState.lastRunOutput="";
-  setStatus("Debugger paused");
+  debuggerState.pcBreakpoints=new Set([...debuggerState.breakpoints].map(debugLineToPc).filter(Number.isInteger));
+  const keys=[...new Set([...pressed,...touchKeys])].join(",");
+  applyDebugState(debug_start(code.value, keys));
+  setStatus(debuggerState.error ? "Debugger error" : "Debugger started at PC "+debuggerState.pc);
   renderDebugger();
 }
 
 function debugStop() {
+  if(debuggerState.active) {
+    try { debug_stop(); } catch {}
+  }
   debuggerState.active=false;
-  debuggerState.line=0;
-  debuggerState.lastRunOutput="";
+  debuggerState.pc=0;
+  debuggerState.steps=0;
+  debuggerState.variables={};
+  debuggerState.stack=[];
+  debuggerState.instruction="<stopped>";
+  debuggerState.output="";
+  debuggerState.error=null;
+  debuggerState.halted=false;
   renderDebugger();
   lineNumbers();
   setStatus("Debugger stopped");
@@ -141,36 +196,18 @@ function debugStop() {
 
 function debugStep() {
   if(!debuggerState.active) debugStart();
-  const idx=debuggerState.executable.findIndex(x=>x.i===debuggerState.line);
-  const next=debuggerState.executable[idx+1];
-  if(!next){
-    const ok=execute(code.value);
-    debuggerState.lastRunOutput=out.textContent;
-    setStatus(ok?"Debugger finished":"Debugger runtime error");
-    renderDebugger();
-    return;
-  }
-  debuggerState.line=next.i;
-  const current=debuggerState.executable.find(x=>x.i===debuggerState.line);
-  debuggerState.lastRunOutput="Paused before line "+(debuggerState.line+1)+": "+(current?.text||"");
-  setStatus("Paused at line "+(debuggerState.line+1));
+  if(debuggerState.halted) return;
+  applyDebugState(debug_step());
+  setStatus(debuggerState.error ? "Runtime error" : debuggerState.halted ? "Program halted" : "Stepped to PC "+debuggerState.pc);
   renderDebugger();
 }
 
 function debugContinue() {
   if(!debuggerState.active) debugStart();
-  const next=debuggerState.executable.find(x=>x.i>debuggerState.line && debuggerState.breakpoints.has(x.i));
-  if(next){
-    debuggerState.line=next.i;
-    debuggerState.lastRunOutput="Breakpoint hit at line "+(next.i+1)+": "+next.text;
-    setStatus("Breakpoint at line "+(next.i+1));
-    renderDebugger();
-    return;
-  }
-  const ok=execute(code.value);
-  debuggerState.lastRunOutput=out.textContent;
-  debuggerState.line=debuggerState.executable.at(-1)?.i || debuggerState.line;
-  setStatus(ok?"Program completed":"Runtime error");
+  if(debuggerState.halted) return;
+  const pcs=[...debuggerState.pcBreakpoints].join(",");
+  applyDebugState(debug_continue(pcs));
+  setStatus(debuggerState.error ? "Runtime error" : debuggerState.halted ? "Program completed" : "Breakpoint at PC "+debuggerState.pc);
   renderDebugger();
 }
 
@@ -179,15 +216,20 @@ function debugSource() {
   debuggerState.executable=executableLines(code.value);
   if(!debuggerState.executable.length){setStatus("No executable code");return;}
   debuggerState.line=debuggerState.executable[0].i;
+  debuggerState.instructions=[];
+  try {
+    const program=JSON.parse(debug_program(code.value));
+    debuggerState.instructions=program.instructions || [];
+  } catch {}
   document.getElementById("debuggerPanel").hidden=false;
-  setStatus("Debugger ready");
-  renderDebugger();
+  setStatus("Loading VM debugger");
+  debugStart();
   document.getElementById("debuggerPanel").scrollIntoView({behavior:"smooth",block:"nearest"});
 }
 
 function lineNumbers() {
   if(debuggerState.active){ renderDebugGutter(); return; }
-  lines.innerHTML = code.value.split("\n").map((_, i) => `<span>${i + 1}</span>`).join("");
+  lines.innerHTML = code.value.split("\n").map((_, i) => '<span>'+ (i + 1) +'</span>').join("");
 }
 
 function setStatus(value) { status.textContent = value; }
