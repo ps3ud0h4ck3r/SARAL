@@ -1,4 +1,4 @@
-import init, { check_source, compile_source, run_source, run_source_with_keys, version, debug_start, debug_step, debug_continue, debug_stop, debug_program } from "./pkg/saral.js";
+import init, { check_source, compile_source, run_source, run_source_with_keys, version, debug_start, debug_step, debug_continue, debug_stop, debug_program, debug_step_over, debug_step_out, debug_run_to_pc } from "./pkg/saral.js";
 
 const starter = `GAME "SARAL Web"
 BACKGROUND "assets/background.png"
@@ -209,6 +209,32 @@ function debugContinue() {
   const pcs=[...debuggerState.pcBreakpoints].join(",");
   applyDebugState(debug_continue(pcs));
   setStatus(debuggerState.error ? "Runtime error" : debuggerState.halted ? "Program completed" : "Breakpoint at PC "+debuggerState.pc);
+  renderDebugger();
+}
+
+function debugStepOver() {
+  if(!debuggerState.active) debugStart();
+  if(debuggerState.halted) return;
+  applyDebugState(debug_step_over());
+  setStatus(debuggerState.error ? "Runtime error" : debuggerState.halted ? "Program halted" : "Step over");
+  renderDebugger();
+}
+
+function debugStepOut() {
+  if(!debuggerState.active) debugStart();
+  if(debuggerState.halted) return;
+  applyDebugState(debug_step_out());
+  setStatus(debuggerState.error ? "Runtime error" : debuggerState.halted ? "Program halted" : "Step out");
+  renderDebugger();
+}
+
+function debugRunToCursor() {
+  if(!debuggerState.active) debugStart();
+  if(debuggerState.halted) return;
+  const pc=debuggerState.instructions.find(x=>Number(x.line)===debuggerState.line+1)?.pc;
+  if(pc==null){ setStatus("No executable instruction on cursor line"); return; }
+  applyDebugState(debug_run_to_pc(Number(pc)));
+  setStatus(debuggerState.error ? "Runtime error" : debuggerState.halted ? "Program halted" : "Run to cursor");
   renderDebugger();
 }
 
@@ -502,6 +528,9 @@ document.getElementById("compileBtn")?.addEventListener("click", compile);
 document.getElementById("debugBtn")?.addEventListener("click", debugSource);
 document.getElementById("debugStart")?.addEventListener("click", debugStart);
 document.getElementById("debugStep")?.addEventListener("click", debugStep);
+document.getElementById("debugStepOver")?.addEventListener("click", debugStepOver);
+document.getElementById("debugStepOut")?.addEventListener("click", debugStepOut);
+document.getElementById("debugRunCursor")?.addEventListener("click", debugRunToCursor);
 document.getElementById("debugContinue")?.addEventListener("click", debugContinue);
 document.getElementById("debugStop")?.addEventListener("click", debugStop);
 
