@@ -37,10 +37,48 @@ pub fn run_source_with_keys(source: &str, keys: &str) -> String {
 }
 
 fn compile_internal(source: &str) -> Result<bytecode::Program, String> {
+    diagnostics::validate(source).map_err(|e| e.to_string())?;
     let tokens = lexer::lex(source);
     let program = parser::parse(&tokens).map_err(|e| format!("Parse error: {}", e))?;
     let ir = lower::lower(&program);
     bytecode::compile(&ir).map_err(|e| format!("Bytecode error: {}", e))
+}
+
+#[wasm_bindgen]
+pub fn diagnostics(source: &str) -> String {
+    let mut items = Vec::new();
+    if let Err(error) = crate::diagnostics::validate(source) {
+        items.push(serde_json::json!({
+            "code": error.code,
+            "severity": "error",
+            "message": error.message,
+            "line": error.line,
+            "column": error.column,
+            "source_line": error.source_line
+        }));
+    } else {
+        for warning in crate::diagnostics::warnings(source) {
+            items.push(serde_json::json!({
+                "code": warning.code,
+                "severity": "warning",
+                "message": warning.message,
+                "line": warning.line,
+                "column": warning.column,
+                "source_line": warning.source_line
+            }));
+        }
+        if let Err(error) = parser::parse(&lexer::lex(source)) {
+            items.push(serde_json::json!({
+                "code": "S4001",
+                "severity": "error",
+                "message": error,
+                "line": 1,
+                "column": 1,
+                "source_line": source.lines().next().unwrap_or("")
+            }));
+        }
+    }
+    serde_json::json!({"diagnostics": items}).to_string()
 }
 
 #[derive(Clone)]
@@ -162,6 +200,16 @@ fn execute(program: &bytecode::Program, pressed_keys: &std::collections::HashSet
 
 
 #[cfg(target_arch = "wasm32")]
+#[derive(Clone)]
+struct DebugSnapshot {
+    vm: Vm,
+    pc: usize,
+    steps: usize,
+    halted: bool,
+    last_error: Option<String>,
+}
+
+#[cfg(target_arch = "wasm32")]
 struct DebugSession {
     program: bytecode::Program,
     vm: Vm,
@@ -171,6 +219,7 @@ struct DebugSession {
     source_lines: Vec<usize>,
     halted: bool,
     last_error: Option<String>,
+    history: Vec<DebugSnapshot>,
 }
 
 #[cfg(target_arch = "wasm32")]
@@ -181,6 +230,35 @@ thread_local! {
 #[cfg(target_arch = "wasm32")]
 fn debug_source_map(_source: &str, program: &bytecode::Program) -> Vec<usize> {
     program.instruction_lines.clone()
+}
+
+#[cfg(target_arch = "wasm32")]
+fn debug_checkpoint(session: &mut DebugSession) {
+    const MAX_HISTORY: usize = 5000;
+    if session.history.len() >= MAX_HISTORY {
+        session.history.remove(0);
+    }
+    session.history.push(DebugSnapshot {
+        vm: session.vm.clone(),
+        pc: session.pc,
+        steps: session.steps,
+        halted: session.halted,
+        last_error: session.last_error.clone(),
+    });
+}
+
+#[cfg(target_arch = "wasm32")]
+fn debug_history_json(session: &DebugSession) -> Vec<serde_json::Value> {
+    session.history.iter().enumerate().rev().take(100).map(|(index, snapshot)| {
+        serde_json::json!({
+            "index": index,
+            "pc": snapshot.pc,
+            "line": session.source_lines.get(snapshot.pc).copied().unwrap_or(0),
+            "steps": snapshot.steps,
+            "halted": snapshot.halted,
+            "error": snapshot.last_error
+        })
+    }).collect()
 }
 
 #[cfg(target_arch = "wasm32")]
@@ -204,7 +282,8 @@ fn debug_state_json(session: &DebugSession, breakpoint_hit: bool) -> String {
         "score": session.vm.score,
         "lives": session.vm.lives,
         "output_bytes": session.vm.output.len(),
-        "rng_state": session.vm.rng
+        "rng_state": session.vm.rng,
+        "history_depth": session.history.len()
     });
     serde_json::json!({
         "pc": session.pc,
@@ -221,6 +300,8 @@ fn debug_state_json(session: &DebugSession, breakpoint_hit: bool) -> String {
         "score": session.vm.score,
         "lives": session.vm.lives,
         "objects": objects,
+        "history_depth": session.history.len(),
+        "history": debug_history_json(session),
         "breakpoint_hit": breakpoint_hit,
         "error": session.last_error
     }).to_string()
@@ -241,6 +322,7 @@ pub fn debug_start(source: &str, keys: &str) -> String {
                 source_lines: debug_source_map(source, &program),
                 halted: false,
                 last_error: None,
+                history: Vec::new(),
             };
             DEBUG_SESSION.with(|slot| {
                 *slot.borrow_mut() = Some(session);
@@ -420,6 +502,7 @@ pub fn debug_step() -> String {
             session.last_error = Some("Execution stopped after 2,000,000 instructions. Check for an infinite loop.".into());
             return debug_state_json(session, false);
         }
+        debug_checkpoint(session);
         match step_vm(&session.program, &mut session.vm, &mut session.pc, &session.pressed_keys) {
             Ok(halted) => {
                 session.steps += 1;
@@ -452,6 +535,7 @@ where
             session.last_error = Some("Execution stopped after 2,000,000 instructions. Check for an infinite loop.".into());
             return false;
         }
+        debug_checkpoint(session);
         match step_vm(&session.program, &mut session.vm, &mut session.pc, &session.pressed_keys) {
             Ok(halted) => {
                 session.steps += 1;
@@ -487,6 +571,7 @@ fn debug_step_mode(mode: &str) -> String {
                     debug_run_until(session, |s| s.halted || s.pc >= s.program.instructions.len() ||
                         (s.vm.calls.len() <= depth && s.pc != start_pc))
                 } else {
+                    debug_checkpoint(session);
                     match step_vm(&session.program, &mut session.vm, &mut session.pc, &session.pressed_keys) {
                         Ok(halted) => {
                             session.steps += 1;
@@ -559,6 +644,7 @@ pub fn debug_continue(breakpoints: &str) -> String {
                 session.last_error = Some("Execution stopped after 2,000,000 instructions. Check for an infinite loop.".into());
                 break;
             }
+            debug_checkpoint(session);
             match step_vm(&session.program, &mut session.vm, &mut session.pc, &session.pressed_keys) {
                 Ok(halted) => {
                     session.steps += 1;
@@ -571,6 +657,27 @@ pub fn debug_continue(breakpoints: &str) -> String {
             }
         }
         debug_state_json(session, hit)
+    })
+}
+
+#[wasm_bindgen]
+pub fn debug_reverse_step() -> String {
+    DEBUG_SESSION.with(|slot| {
+        let mut slot = slot.borrow_mut();
+        let Some(session) = slot.as_mut() else {
+            return serde_json::json!({"halted":true,"paused":false,"error":"No active debug session."}).to_string();
+        };
+        match session.history.pop() {
+            Some(snapshot) => {
+                session.vm = snapshot.vm;
+                session.pc = snapshot.pc;
+                session.steps = snapshot.steps;
+                session.halted = false;
+                session.last_error = snapshot.last_error;
+                debug_state_json(session, false)
+            }
+            None => debug_state_json(session, false)
+        }
     })
 }
 
