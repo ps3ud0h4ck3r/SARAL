@@ -132,6 +132,8 @@ pub enum InstructionCode {
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct Program {
     pub instructions: Vec<InstructionCode>,
+    /// Source line for each emitted bytecode instruction.
+    pub instruction_lines: Vec<usize>,
 }
 
 pub fn compile(ir: &IrProgram) -> Result<Program, String> {
@@ -152,7 +154,9 @@ pub fn compile(ir: &IrProgram) -> Result<Program, String> {
 
     let mut instructions = Vec::new();
 
-    for instruction in &ir.instructions {
+    let mut instruction_lines = Vec::new();
+
+    for (ir_index, instruction) in ir.instructions.iter().enumerate() {
         let bytecode = match instruction {
             Instruction::Load { destination, value } => InstructionCode::Load {
                 destination: *destination,
@@ -319,9 +323,10 @@ pub fn compile(ir: &IrProgram) -> Result<Program, String> {
         };
 
         instructions.push(bytecode);
+        instruction_lines.push(ir.instruction_lines.get(ir_index).copied().unwrap_or(1));
     }
 
-    Ok(Program { instructions })
+    Ok(Program { instructions, instruction_lines })
 }
 
 impl std::fmt::Display for InstructionCode {
