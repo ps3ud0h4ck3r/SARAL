@@ -68,6 +68,7 @@ let debuggerState = {
   watchResults: {},
   evaluationHistory: [],
   objects: {},
+  memory: {},
   breakpointConfigs: {},
   variableBaselines: {},
   breakOnExceptions: true,
@@ -112,6 +113,7 @@ function applyDebugState(raw) {
   debuggerState.instruction = state.instruction || "<halted>";
   debuggerState.output = state.output || "";
   debuggerState.objects = state.objects || {};
+  debuggerState.memory = state.memory || {};
   debuggerState.error = state.error || null;
   debuggerState.halted = !!state.halted;
   if (debuggerState.active && !state.line) debuggerState.line = debugPcToLine(debuggerState.pc);
@@ -177,8 +179,16 @@ function renderDebugger() {
     '<div class="debug-subtitle">Watch</div><div class="watch-add"><input id="debugWatchInput" placeholder="e.g. score + 10" value=""><button id="debugWatchAdd">＋ Watch</button></div>' +
     (debuggerState.watches.length ? debuggerState.watches.map(expr=>'<div class="debug-row watch-row"><code>'+escapeHtml(expr)+'</code><span>'+escapeHtml(String(debuggerState.watchResults[expr] ?? "not evaluated"))+'</span><button type="button" data-remove-watch="'+escapeHtml(expr)+'">×</button></div>').join("") : '<div class="debug-empty">Add an expression to watch.</div>');
   document.getElementById("debugStack").innerHTML =
-    (debuggerState.stack.length ? debuggerState.stack.map((f,i)=>'<div class="debug-row"><span>Frame '+i+'</span><small>return PC '+f.return_pc+'</small></div>').join("") :
+    (debuggerState.stack.length ? debuggerState.stack.map((f,i)=>{
+      const locals=Object.entries(f.locals||{});
+      return '<details class="debug-tree debug-frame" open><summary><span><b>Frame '+i+'</b></span><small>return PC '+f.return_pc+'</small></summary>'+
+        '<div class="debug-tree-children">'+
+        (locals.length ? locals.map(([name,v])=>'<button type="button" class="debug-tree-item" data-frame-watch="'+escapeHtml(name)+'"><span>'+escapeHtml(name)+'</span><code>'+escapeHtml(String(v?.value ?? v))+'</code></button>').join("") :
+        '<div class="debug-empty">No locals captured.</div>')+
+        '</div></details>';
+    }).join("") :
     '<div class="debug-row"><span>main</span><small>PC '+debuggerState.pc+'</small></div>');
+  document.querySelectorAll("[data-frame-watch]").forEach(b=>b.onclick=()=>addDebugWatch(b.dataset.frameWatch));
   document.querySelectorAll(".inspect-variable").forEach(b=>b.onclick=()=>addDebugWatch(b.dataset.watchExpression));
   document.querySelectorAll(".inspect-variable").forEach(b=>{ if(!b.title) b.title="Inspect "+(b.dataset.watchExpression||"value"); });
   document.getElementById("debugWatchAdd")?.addEventListener("click",()=>{
@@ -190,6 +200,21 @@ function renderDebugger() {
     delete debuggerState.watchResults[b.dataset.removeWatch];
     renderDebugger();
   });
+  const memoryHost=document.getElementById("debugMemory");
+  if(memoryHost){
+    const mem=debuggerState.memory||{};
+    const vars=Object.entries(mem.variables||{});
+    const temps=Object.entries(mem.temporaries||{});
+    const objects=Object.entries(mem.objects||{});
+    memoryHost.innerHTML=
+      '<div class="debug-memory-summary"><span>Variables <b>'+vars.length+'</b></span><span>Temps <b>'+temps.length+'</b></span><span>Frames <b>'+((mem.call_frames||[]).length)+'</b></span><span>Objects <b>'+objects.length+'</b></span><span>Output <b>'+Number(mem.output_bytes||0)+' B</b></span></div>'+
+      '<div class="debug-subtitle">VM Registers</div>'+
+      '<div class="debug-memory-grid"><div>PC <b>'+debuggerState.pc+'</b></div><div>Steps <b>'+debuggerState.steps+'</b></div><div>Score <b>'+String(debuggerState.score??0)+'</b></div><div>Lives <b>'+String(debuggerState.lives??0)+'</b></div><div>RNG <b>'+String(mem.rng_state??0)+'</b></div></div>'+
+      '<div class="debug-subtitle">Temporary Slots</div>'+
+      (temps.length ? temps.map(([k,v])=>'<button type="button" class="debug-row inspect-variable" data-watch-expression="%'+escapeHtml(k)+'"><b>%'+escapeHtml(k)+'</b><span>'+escapeHtml(String(v?.value ?? v))+'</span></button>').join("") : '<div class="debug-empty">No temporary slots.</div>')+
+      '<div class="debug-subtitle">Object Memory</div>'+
+      (objects.length ? objects.map(([name,o])=>'<details class="debug-tree"><summary><b>'+escapeHtml(name)+'</b> <small>'+escapeHtml(String(o.kind||"object"))+'</small></summary><div class="debug-tree-children">'+Object.entries(o||{}).filter(([k])=>k!=="type"&&k!=="kind").map(([k,v])=>'<div class="debug-row"><span>'+escapeHtml(k)+'</span><code>'+escapeHtml(String(v))+'</code></div>').join("")+'</div></details>').join("") : '<div class="debug-empty">No object memory.</div>');
+  }
   document.getElementById("debugConsole").textContent =
     debuggerState.error ? (debuggerState.breakOnExceptions ? "Exception breakpoint: "+debuggerState.error : "Runtime error: "+debuggerState.error) :
     "PC "+debuggerState.pc+"\n"+debuggerState.instruction+(debuggerState.output ? "\n\n"+debuggerState.output : "")+
