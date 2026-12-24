@@ -7,6 +7,9 @@ pub fn lower(program: &AstProgram) -> Program {
         next_temp: 0,
         next_label: 0,
         next_event: 0,
+        source_lines: program.statement_lines.clone(),
+        source_cursor: 0,
+        ranges: Vec::new(),
     };
 
     let has_functions = program
@@ -34,6 +37,7 @@ pub fn lower(program: &AstProgram) -> Program {
                 body,
             } = statement
             {
+                lowerer.next_statement_line();
                 lowerer.instructions.push(Instruction::FunctionStart {
                     name: name.clone(),
                     parameters: parameters.clone(),
@@ -47,8 +51,10 @@ pub fn lower(program: &AstProgram) -> Program {
         lowerer.instructions.push(Instruction::Label(end));
     }
 
+    let instruction_lines = lowerer.build_instruction_lines();
     Program {
         instructions: lowerer.instructions,
+        instruction_lines,
     }
 }
 
@@ -57,6 +63,9 @@ struct Lowerer {
     next_temp: usize,
     next_label: usize,
     next_event: usize,
+    source_lines: Vec<usize>,
+    source_cursor: usize,
+    ranges: Vec<(usize, usize, usize)>,
 }
 
 impl Lowerer {
@@ -72,7 +81,23 @@ impl Lowerer {
         id
     }
 
+    fn next_statement_line(&mut self) -> usize {
+        let line = self.source_lines.get(self.source_cursor).copied().unwrap_or(1);
+        self.source_cursor += 1;
+        line
+    }
+
     fn lower_statement(&mut self, statement: &Statement) {
+        let line = self.next_statement_line();
+        let start = self.instructions.len();
+        self.lower_statement_inner(statement);
+        let end = self.instructions.len();
+        if start < end {
+            self.ranges.push((start, end, line));
+        }
+    }
+
+    fn lower_statement_inner(&mut self, statement: &Statement) {
         match statement {
             Statement::Show(expr) | Statement::Calculate(expr) => {
                 let value = self.lower_expr(expr);
@@ -423,6 +448,35 @@ impl Lowerer {
                 self.instructions.push(Instruction::Label(end_label));
             }
         }
+    }
+
+    fn build_instruction_lines(&self) -> Vec<usize> {
+        if self.instructions.is_empty() {
+            return Vec::new();
+        }
+        let mut lines = vec![1usize; self.instructions.len()];
+        for pc in 0..self.instructions.len() {
+            let mut best: Option<(usize, usize)> = None;
+            for (start, end, line) in &self.ranges {
+                if *start <= pc && pc < *end {
+                    let width = end - start;
+                    if best.map(|(w, _)| width < w).unwrap_or(true) {
+                        best = Some((width, *line));
+                    }
+                }
+            }
+            if let Some((_, line)) = best {
+                lines[pc] = line;
+            } else {
+                lines[pc] = self.ranges.iter()
+                    .filter(|(start, _, _)| *start <= pc)
+                    .max_by_key(|(start, _, _)| *start)
+                    .map(|(_, _, line)| *line)
+                    .or_else(|| self.ranges.first().map(|(_, _, line)| *line))
+                    .unwrap_or(1);
+            }
+        }
+        lines
     }
 
     fn lower_expr(&mut self, expr: &Expr) -> Operand {
