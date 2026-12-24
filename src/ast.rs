@@ -145,4 +145,6 @@ pub enum Statement {
 #[derive(Debug, Clone, PartialEq)]
 pub struct Program {
     pub statements: Vec<Statement>,
+    /// Source line for every parsed statement, in parser traversal order.
+    pub statement_lines: Vec<usize>,
 }
