@@ -1413,6 +1413,7 @@ window.dispatchEvent(new CustomEvent("saral:build-api-ready"));
 boot();
 initSceneSystemUI();
 initProjectSystemUI();
+window.SaralLearningSystem?.mount(document.getElementById("learningSystemHost"));
 
 
 
