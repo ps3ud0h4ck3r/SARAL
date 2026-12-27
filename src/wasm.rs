@@ -220,6 +220,8 @@ struct DebugSession {
     halted: bool,
     last_error: Option<String>,
     history: Vec<DebugSnapshot>,
+    physics_frames: usize,
+    event_hits: usize,
 }
 
 #[cfg(target_arch = "wasm32")]
@@ -264,6 +266,29 @@ fn debug_history_json(session: &DebugSession) -> Vec<serde_json::Value> {
 #[cfg(target_arch = "wasm32")]
 fn debug_state_json(session: &DebugSession, breakpoint_hit: bool) -> String {
     let instruction = session.program.instructions.get(session.pc).map(|i| i.to_string()).unwrap_or_else(|| "<halted>".into());
+    let physics = session.vm.objects.iter().map(|(name,o)| {
+        (name.clone(), serde_json::json!({
+            "x": o.x, "y": o.y, "vx": o.vx, "vy": o.vy,
+            "next_x": o.x + o.vx, "next_y": o.y + o.vy,
+            "speed": (o.vx * o.vx + o.vy * o.vy).sqrt()
+        }))
+    }).collect::<std::collections::HashMap<_,_>>();
+    let mut collisions = Vec::new();
+    let object_names: Vec<String> = session.vm.objects.keys().cloned().collect();
+    for i in 0..object_names.len() {
+        for j in (i + 1)..object_names.len() {
+            let a = &session.vm.objects[&object_names[i]];
+            let b = &session.vm.objects[&object_names[j]];
+            let hit = a.x < b.x + 52.0 && a.x + 52.0 > b.x && a.y < b.y + 52.0 && a.y + 52.0 > b.y;
+            if hit {
+                collisions.push(serde_json::json!({"left":object_names[i],"right":object_names[j],"type":"aabb","active":true}));
+            }
+        }
+    }
+    let event = session.program.instructions.get(session.pc).and_then(|i| match i {
+        InstructionCode::EventHandler { id, kind } => Some(serde_json::json!({"id":id,"kind":format!("{:?}",kind),"pc":session.pc,"line":source_line})),
+        _ => None,
+    });
     let source_line = session.source_lines.get(session.pc).copied().unwrap_or(0);
     let stack = session.vm.calls.iter().rev().enumerate().map(|(index,f)| {
         let locals = f.bindings.iter().map(|(name,value)| {
@@ -279,6 +304,11 @@ fn debug_state_json(session: &DebugSession, breakpoint_hit: bool) -> String {
         "temporaries": temporaries,
         "call_frames": stack,
         "objects": objects,
+        "physics": physics,
+        "collisions": collisions,
+        "event": event,
+        "physics_frames": session.physics_frames,
+        "event_hits": session.event_hits,
         "score": session.vm.score,
         "lives": session.vm.lives,
         "output_bytes": session.vm.output.len(),
@@ -300,6 +330,9 @@ fn debug_state_json(session: &DebugSession, breakpoint_hit: bool) -> String {
         "score": session.vm.score,
         "lives": session.vm.lives,
         "objects": objects,
+        "physics": physics,
+        "collisions": collisions,
+        "event": event,
         "history_depth": session.history.len(),
         "history": debug_history_json(session),
         "breakpoint_hit": breakpoint_hit,
@@ -323,6 +356,8 @@ pub fn debug_start(source: &str, keys: &str) -> String {
                 halted: false,
                 last_error: None,
                 history: Vec::new(),
+                physics_frames: 0,
+                event_hits: 0,
             };
             DEBUG_SESSION.with(|slot| {
                 *slot.borrow_mut() = Some(session);
@@ -506,6 +541,8 @@ pub fn debug_step() -> String {
         match step_vm(&session.program, &mut session.vm, &mut session.pc, &session.pressed_keys) {
             Ok(halted) => {
                 session.steps += 1;
+                session.physics_frames += 1;
+                if matches!(session.program.instructions.get(session.pc), Some(InstructionCode::EventHandler { .. })) { session.event_hits += 1; }
                 session.halted = halted || session.pc >= session.program.instructions.len();
             }
             Err(e) => {
@@ -575,6 +612,8 @@ fn debug_step_mode(mode: &str) -> String {
                     match step_vm(&session.program, &mut session.vm, &mut session.pc, &session.pressed_keys) {
                         Ok(halted) => {
                             session.steps += 1;
+                            session.physics_frames += 1;
+                            if matches!(session.program.instructions.get(session.pc), Some(InstructionCode::EventHandler { .. })) { session.event_hits += 1; }
                             session.halted = halted || session.pc >= session.program.instructions.len();
                             true
                         }
@@ -648,6 +687,8 @@ pub fn debug_continue(breakpoints: &str) -> String {
             match step_vm(&session.program, &mut session.vm, &mut session.pc, &session.pressed_keys) {
                 Ok(halted) => {
                     session.steps += 1;
+                    session.physics_frames += 1;
+                    if matches!(session.program.instructions.get(session.pc), Some(InstructionCode::EventHandler { .. })) { session.event_hits += 1; }
                     session.halted = halted || session.pc >= session.program.instructions.len();
                 }
                 Err(e) => {
@@ -678,6 +719,22 @@ pub fn debug_reverse_step() -> String {
             }
             None => debug_state_json(session, false)
         }
+    })
+}
+
+#[wasm_bindgen]
+pub fn debug_set_game_state(field: &str, value: &str) -> String {
+    DEBUG_SESSION.with(|slot| {
+        let mut slot = slot.borrow_mut();
+        let Some(session) = slot.as_mut() else { return debug_error("No active debug session."); };
+        if session.halted || session.pc >= session.program.instructions.len() { return debug_error("The debug session is not paused."); }
+        let n = match value.trim().parse::<f64>() { Ok(v) => v, Err(_) => return debug_error("Game state value must be numeric.") };
+        match field.trim().to_ascii_lowercase().as_str() {
+            "score" => { session.vm.score = n; session.vm.vars.insert("SCORE".into(), Value::Number(n)); }
+            "lives" => { session.vm.lives = n; session.vm.vars.insert("LIVES".into(), Value::Number(n)); }
+            _ => return debug_error("Supported game state fields are score and lives."),
+        }
+        debug_state_json(session, false)
     })
 }
 
