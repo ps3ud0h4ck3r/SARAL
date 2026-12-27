@@ -1,0 +1,68 @@
+name: SARAL Build Artifacts
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  linux:
+    name: Linux native runtime
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo build --release --bin saral --bin saral-studio
+      - name: Package Linux runtime
+        run: |
+          mkdir -p dist/saral-linux
+          cp target/release/saral dist/saral-linux/
+          cp target/release/saral-studio dist/saral-linux/
+          cp README.md dist/saral-linux/ 2>/dev/null || true
+          tar -czf saral-linux-x86_64.tar.gz -C dist saral-linux
+      - uses: actions/upload-artifact@v4
+        with:
+          name: saral-linux-x86_64
+          path: saral-linux-x86_64.tar.gz
+
+  windows:
+    name: Windows native runtime package
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-pc-windows-msvc
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo build --release --bin saral --bin saral-studio --target x86_64-pc-windows-msvc
+      - name: Package Windows runtime
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force dist\saral-windows | Out-Null
+          Copy-Item target\x86_64-pc-windows-msvc\release\saral.exe dist\saral-windows\
+          Copy-Item target\x86_64-pc-windows-msvc\release\saral-studio.exe dist\saral-windows\
+          Compress-Archive -Path dist\saral-windows -DestinationPath saral-windows-x86_64.zip -Force
+      - uses: actions/upload-artifact@v4
+        with:
+          name: saral-windows-x86_64
+          path: saral-windows-x86_64.zip
+
+  project-package:
+    name: Project and runtime manifests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Package project sources
+        run: |
+          mkdir -p dist/saral-project
+          cp -r src web Cargo.toml Cargo.lock .github dist/saral-project/ 2>/dev/null || true
+          printf '%s\n' '{"format":"saral-project-v1","entry":"main.srl"}' > dist/saral-project/saral.project.json
+          tar -czf saral-project-source.tar.gz -C dist saral-project
+      - uses: actions/upload-artifact@v4
+        with:
+          name: saral-project-source
+          path: saral-project-source.tar.gz
