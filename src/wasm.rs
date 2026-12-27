@@ -273,6 +273,7 @@ fn debug_state_json(session: &DebugSession, breakpoint_hit: bool) -> String {
         }))
     }).collect::<std::collections::HashMap<_,_>>();
     let mut collisions = Vec::new();
+    let source_line = session.source_lines.get(session.pc).copied().unwrap_or(0);
     let object_names: Vec<String> = session.vm.objects.keys().cloned().collect();
     for i in 0..object_names.len() {
         for j in (i + 1)..object_names.len() {
@@ -288,7 +289,6 @@ fn debug_state_json(session: &DebugSession, breakpoint_hit: bool) -> String {
         InstructionCode::EventHandler { id, kind } => Some(serde_json::json!({"id":id,"kind":format!("{:?}",kind),"pc":session.pc,"line":source_line})),
         _ => None,
     });
-    let source_line = session.source_lines.get(session.pc).copied().unwrap_or(0);
     let stack = session.vm.calls.iter().rev().enumerate().map(|(index,f)| {
         let locals = f.bindings.iter().map(|(name,value)| {
             (name.clone(), value.as_ref().map(debug_value_json).unwrap_or_else(|| serde_json::json!({"type":"unbound","value":"<unbound>"})))
@@ -344,6 +344,7 @@ pub fn debug_start(source: &str, keys: &str) -> String {
     let pressed = keys.split(',').filter(|k| !k.is_empty()).map(|k| k.trim().to_ascii_uppercase()).collect::<std::collections::HashSet<_>>();
     match compile_internal(source) {
         Ok(program) => {
+            let source_lines = debug_source_map(source, &program);
             let session = DebugSession {
                 program,
                 vm: Vm { vars: HashMap::new(), temps: HashMap::new(), calls: Vec::new(), objects: HashMap::new(),
@@ -351,7 +352,7 @@ pub fn debug_start(source: &str, keys: &str) -> String {
                 pc: 0,
                 steps: 0,
                 pressed_keys: pressed,
-                source_lines: debug_source_map(source, &program),
+                source_lines,
                 halted: false,
                 last_error: None,
                 history: Vec::new(),
