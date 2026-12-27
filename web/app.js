@@ -1,4 +1,39 @@
-import init, { check_source, compile_source, run_source, run_source_with_keys, version, diagnostics, debug_start, debug_step, debug_continue, debug_stop, debug_program, debug_step_over, debug_step_out, debug_run_to_pc, debug_reverse_step, debug_evaluate, debug_set_variable, debug_set_game_state } from "./pkg/saral.js";
+import init, { check_source, compile_source, run_source, run_source_with_keys, version, diagnostics } from "./pkg/saral.js?v=4377a114";
+
+// Optional debugger exports are loaded defensively. If an older cached WASM bundle is
+// ever served, the Studio must still boot and keep the main editor/game controls alive.
+let debug_start = null;
+let debug_step = null;
+let debug_continue = null;
+let debug_stop = null;
+let debug_program = null;
+let debug_step_over = null;
+let debug_step_out = null;
+let debug_run_to_pc = null;
+let debug_reverse_step = null;
+let debug_evaluate = null;
+let debug_set_variable = null;
+let debug_set_game_state = null;
+
+async function loadOptionalDebuggerExports() {
+  try {
+    const mod = await import("./pkg/saral.js?v=4377a114");
+    debug_start = mod.debug_start ?? null;
+    debug_step = mod.debug_step ?? null;
+    debug_continue = mod.debug_continue ?? null;
+    debug_stop = mod.debug_stop ?? null;
+    debug_program = mod.debug_program ?? null;
+    debug_step_over = mod.debug_step_over ?? null;
+    debug_step_out = mod.debug_step_out ?? null;
+    debug_run_to_pc = mod.debug_run_to_pc ?? null;
+    debug_reverse_step = mod.debug_reverse_step ?? null;
+    debug_evaluate = mod.debug_evaluate ?? null;
+    debug_set_variable = mod.debug_set_variable ?? null;
+    debug_set_game_state = mod.debug_set_game_state ?? null;
+  } catch (error) {
+    console.warn("SARAL debugger exports unavailable:", error);
+  }
+}
 
 const starter = `GAME "SARAL Web"
 BACKGROUND "assets/background.png"
@@ -58,7 +93,8 @@ let wasmInitPromise = null;
 function ensureWasm() {
   if (wasmReady) return Promise.resolve(true);
   if (!wasmInitPromise) {
-    wasmInitPromise = init().then(() => {
+    wasmInitPromise = init().then(async () => {
+      await loadOptionalDebuggerExports();
       wasmReady = true;
       return true;
     }).catch(error => {
