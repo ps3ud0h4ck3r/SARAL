@@ -268,6 +268,12 @@ function renderDebugger() {
       '<div class="debug-subtitle">Object Memory</div>'+
       (objects.length ? objects.map(([name,o])=>'<details class="debug-tree"><summary><b>'+escapeHtml(name)+'</b> <small>'+escapeHtml(String(o.kind||"object"))+'</small></summary><div class="debug-tree-children">'+Object.entries(o||{}).filter(([k])=>k!=="type"&&k!=="kind").map(([k,v])=>'<div class="debug-row"><span>'+escapeHtml(k)+'</span><code>'+escapeHtml(String(v))+'</code></div>').join("")+'</div></details>').join("") : '<div class="debug-empty">No object memory.</div>');
   }
+  const live=document.getElementById("liveGameObjects");
+  if(live){
+    const objects=Object.entries(debuggerState.objects||{});
+    live.innerHTML=objects.length?objects.map(([name,o])=>'<details class="live-object" open><summary><b>'+escapeHtml(name)+'</b><small>'+escapeHtml(String(o.kind||"object"))+'</small></summary><div class="debug-memory-grid"><div>X <b>'+Number(o.x||0).toFixed(1)+'</b></div><div>Y <b>'+Number(o.y||0).toFixed(1)+'</b></div><div>VX <b>'+Number(o.vx||0).toFixed(1)+'</b></div><div>VY <b>'+Number(o.vy||0).toFixed(1)+'</b></div><div>Sprite <b>'+escapeHtml(String(o.sprite||"none"))+'</b></div><div>Collision <b>live</b></div></div></details>').join(""):'<div class="debug-empty">Start the game debugger to inspect live objects, velocity and collision state.</div>';
+  }
+
   document.getElementById("debugConsole").textContent =
     debuggerState.error ? (debuggerState.breakOnExceptions ? "Exception breakpoint: "+debuggerState.error : "Runtime error: "+debuggerState.error) :
     "PC "+debuggerState.pc+"\n"+debuggerState.instruction+(debuggerState.output ? "\n\n"+debuggerState.output : "")+
