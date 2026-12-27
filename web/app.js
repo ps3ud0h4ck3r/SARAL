@@ -52,6 +52,25 @@ let images = new Map();
 let touchKeys = new Set();
 let lastSource = "";
 let audio = new Map();
+let wasmReady = false;
+let wasmInitPromise = null;
+
+function ensureWasm() {
+  if (wasmReady) return Promise.resolve(true);
+  if (!wasmInitPromise) {
+    wasmInitPromise = init().then(() => {
+      wasmReady = true;
+      return true;
+    }).catch(error => {
+      wasmReady = false;
+      wasmInitPromise = null;
+      setStatus("WebAssembly failed to load");
+      show("WebAssembly error: " + String(error));
+      return false;
+    });
+  }
+  return wasmInitPromise;
+}
 
 
 let debuggerState = {
@@ -837,6 +856,11 @@ function drawCommands(commands) {
 }
 
 function execute(source) {
+  if (!wasmReady) {
+    setStatus("SARAL is still loading");
+    show("SARAL WebAssembly is still loading. Please wait a moment and try again.");
+    return false;
+  }
   try {
     lastSource = source;
     const keys = [...new Set([...pressed, ...touchKeys])].join(",");
@@ -882,7 +906,8 @@ function togglePlay() {
 
 async function boot() {
   try {
-    await init();
+    const ready = await ensureWasm();
+    if (!ready) return;
     code.value = localStorage.getItem("saral-web-code") || starter;
     restoreDebugWatches();
     buildSemanticIndex();
@@ -1410,7 +1435,6 @@ window.SaralBuildAPI={
   version:()=>version()
 };
 window.dispatchEvent(new CustomEvent("saral:build-api-ready"));
-boot();
 initSceneSystemUI();
 initProjectSystemUI();
 window.SaralLearningSystem?.mount(document.getElementById("learningSystemHost"));
