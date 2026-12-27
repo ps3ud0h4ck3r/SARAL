@@ -178,7 +178,6 @@ fn step_vm(
             InstructionCode::Flashcard{..}|InstructionCode::LessonStart{..}|InstructionCode::BotStart{..}|InstructionCode::UserSaysHandler{..}|
             InstructionCode::Reply(_)|InstructionCode::Remember{..} => {*pc+=1;}
         }
-    }
 
     Ok(false)
 }
