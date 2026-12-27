@@ -34,6 +34,9 @@
     host.querySelector("#sceneCamera").onclick=()=>editCamera();
     const canvas=host.querySelector("#sceneCanvas");
     canvas.addEventListener("pointerdown",e=>{const p=point(e,canvas);const o=scene().objects.slice().reverse().find(x=>p.x>=x.x&&p.x<=x.x+x.w*x.scaleX&&p.y>=x.y&&p.y<=x.y+x.h*x.scaleY);if(o){selected=o.id;drag={x:p.x-o.x,y:p.y-o.y};canvas.setPointerCapture(e.pointerId);render()}});
+    canvas.addEventListener("dblclick",e=>{const p=point(e,canvas);const o={id:id(),name:"Object "+(scene().objects.length+1),kind:"object",x:Math.round(p.x),y:Math.round(p.y),w:50,h:50,rotation:0,scaleX:1,scaleY:1,sprite:"",collision:{shape:"box",x:0,y:0,w:50,h:50},physics:{mass:1,gravity:0,bounce:0,friction:0},animation:{frames:[],fps:8,playing:false},visible:true};scene().objects.push(o);selected=o.id;save();render()});
+    canvas.addEventListener("dragover",e=>e.preventDefault());
+    canvas.addEventListener("drop",e=>{e.preventDefault();const p=point(e,canvas),path=e.dataTransfer.getData("text/saral-path");if(path){const o={id:id(),name:path.split("/").at(-1).split(".")[0],kind:"object",x:Math.round(p.x),y:Math.round(p.y),w:64,h:64,rotation:0,scaleX:1,scaleY:1,sprite:path,collision:{shape:"box",x:0,y:0,w:64,h:64},physics:{mass:1,gravity:0,bounce:0,friction:0},animation:{frames:[],fps:8,playing:false},visible:true};scene().objects.push(o);selected=o.id;save();render()}});
     canvas.addEventListener("pointermove",e=>{if(!drag||!selected)return;const p=point(e,canvas),o=scene().objects.find(x=>x.id===selected);if(o){o.x=Math.round(p.x-drag.x);o.y=Math.round(p.y-drag.y);renderViewport();renderInspector(false)}});
     canvas.addEventListener("pointerup",()=>{if(drag){drag=null;save();render()}});
   }
