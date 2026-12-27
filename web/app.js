@@ -1,4 +1,4 @@
-import init, { check_source, compile_source, run_source, run_source_with_keys, version, diagnostics, debug_start, debug_step, debug_continue, debug_stop, debug_program, debug_step_over, debug_step_out, debug_run_to_pc, debug_reverse_step, debug_evaluate, debug_set_variable } from "./pkg/saral.js";
+import init, { check_source, compile_source, run_source, run_source_with_keys, version, diagnostics, debug_start, debug_step, debug_continue, debug_stop, debug_program, debug_step_over, debug_step_out, debug_run_to_pc, debug_reverse_step, debug_evaluate, debug_set_variable, debug_set_game_state } from "./pkg/saral.js";
 
 const starter = `GAME "SARAL Web"
 BACKGROUND "assets/background.png"
@@ -81,7 +81,14 @@ let debuggerState = {
   error: null,
   halted: false,
   history: [],
-  diagnostics: []
+  diagnostics: [],
+  physics: {},
+  collisions: [],
+  event: null,
+  physicsFrames: 0,
+  eventHits: 0,
+  profiler: { steps: 0, totalMs: 0, lastMs: 0, maxMs: 0, minMs: Infinity },
+  livePaused: false
 };
 
 function executableLines(source) {
@@ -117,6 +124,11 @@ function applyDebugState(raw) {
   debuggerState.instruction = state.instruction || "<halted>";
   debuggerState.output = state.output || "";
   debuggerState.objects = state.objects || {};
+  debuggerState.physics = state.physics || {};
+  debuggerState.collisions = state.collisions || [];
+  debuggerState.event = state.event || null;
+  debuggerState.physicsFrames = Number(state.physics_frames || 0);
+  debuggerState.eventHits = Number(state.event_hits || 0);
   debuggerState.memory = state.memory || {};
   debuggerState.score = Number(state.score || 0);
   debuggerState.lives = Number(state.lives || 0);
@@ -271,7 +283,7 @@ function renderDebugger() {
   const live=document.getElementById("liveGameObjects");
   if(live){
     const objects=Object.entries(debuggerState.objects||{});
-    live.innerHTML=objects.length?objects.map(([name,o])=>'<details class="live-object" open><summary><b>'+escapeHtml(name)+'</b><small>'+escapeHtml(String(o.kind||"object"))+'</small></summary><div class="debug-memory-grid"><div>X <b>'+Number(o.x||0).toFixed(1)+'</b></div><div>Y <b>'+Number(o.y||0).toFixed(1)+'</b></div><div>VX <b>'+Number(o.vx||0).toFixed(1)+'</b></div><div>VY <b>'+Number(o.vy||0).toFixed(1)+'</b></div><div>Sprite <b>'+escapeHtml(String(o.sprite||"none"))+'</b></div><div>Collision <b>live</b></div></div></details>').join(""):'<div class="debug-empty">Start the game debugger to inspect live objects, velocity and collision state.</div>';
+    live.innerHTML='<div class="live-debug-controls"><button type="button" id="livePauseBtn">'+(debuggerState.livePaused?"▶ Resume Game":"⏸ Pause Game")+'</button><button type="button" id="liveFrameBtn">⏭ Game Frame</button><button type="button" id="liveScoreBtn">🏆 Edit Score</button><button type="button" id="liveLivesBtn">❤ Edit Lives</button></div>'+ (objects.length?objects.map(([name,o])=>{const p=debuggerState.physics[name]||{};return '<details class="live-object" open><summary><b>'+escapeHtml(name)+'</b><small>'+escapeHtml(String(o.kind||"object"))+'</small></summary><div class="debug-memory-grid"><div>X <b>'+Number(o.x||0).toFixed(1)+'</b></div><div>Y <b>'+Number(o.y||0).toFixed(1)+'</b></div><div>VX <b>'+Number(o.vx||0).toFixed(1)+'</b></div><div>VY <b>'+Number(o.vy||0).toFixed(1)+'</b></div><div>Speed <b>'+Number(p.speed||0).toFixed(2)+'</b></div><div>Next <b>'+Number(p.next_x||0).toFixed(1)+', '+Number(p.next_y||0).toFixed(1)+'</b></div><div>Sprite <b>'+escapeHtml(String(o.sprite||"none"))+'</b></div><div>Collision <b>'+(debuggerState.collisions.some(x=>x.left===name||x.right===name)?"HIT":"clear")+'</b></div></div></details>}).join(""):'<div class="debug-empty">Start the game debugger to inspect live objects, velocity and collision state.</div>')+'<div class="debug-subtitle">Collision Debugger</div>'+ (debuggerState.collisions.length?debuggerState.collisions.map(x=>'<div class="debug-row collision-hit"><b>'+escapeHtml(x.left)+' ↔ '+escapeHtml(x.right)+'</b><span>active</span></div>').join(""):'<div class="debug-empty">No active object collisions.</div>')+'<div class="debug-subtitle">Event Debugger</div>'+ (debuggerState.event?'<div class="debug-row"><b>'+escapeHtml(String(debuggerState.event.kind))+'</b><span>PC '+debuggerState.event.pc+'</span></div>':'<div class="debug-empty">No event handler at current instruction.</div>')+'<div class="debug-subtitle">Physics Debugger</div><div class="debug-memory-grid"><div>Frames <b>'+debuggerState.physicsFrames+'</b></div><div>Events <b>'+debuggerState.eventHits+'</b></div><div>Objects <b>'+objects.length+'</b></div><div>Collisions <b>'+debuggerState.collisions.length+'</b></div></div>';
   }
 
   document.getElementById("debugConsole").textContent =
@@ -417,6 +429,9 @@ function debugStop() {
   debuggerState.output="";
   debuggerState.error=null;
   debuggerState.halted=false;
+  debuggerState.physics={}; debuggerState.collisions=[]; debuggerState.event=null;
+  debuggerState.profiler={steps:0,totalMs:0,lastMs:0,maxMs:0,minMs:Infinity};
+  debuggerState.livePaused=false;
   renderDebugger();
   lineNumbers();
   setStatus("Debugger stopped");
@@ -450,6 +465,38 @@ function evaluateDebugWatches() {
     }
   }
 }
+
+function debugGameFrame(){
+  if(!debuggerState.active) debugStart();
+  if(debuggerState.halted) return;
+  const t=performance.now();
+  applyDebugState(debug_step());
+  const ms=performance.now()-t;
+  debuggerState.profiler.steps++;
+  debuggerState.profiler.lastMs=ms;
+  debuggerState.profiler.totalMs+=ms;
+  debuggerState.profiler.maxMs=Math.max(debuggerState.profiler.maxMs,ms);
+  debuggerState.profiler.minMs=Math.min(debuggerState.profiler.minMs,ms);
+  renderDebugger();
+  setStatus(debuggerState.error ? "Runtime error" : "Game frame "+debuggerState.profiler.steps);
+}
+function editLiveGameState(field){
+  if(!debuggerState.active || debuggerState.halted) return;
+  const current=field==="score"?debuggerState.score:debuggerState.lives;
+  openModal("Edit "+(field==="score"?"Score":"Lives"),'<label>Value<input id="liveStateValue" type="number" value="'+escapeHtml(String(current))+'"></label><div class="modal-actions"><button class="btn play" id="saveLiveState">Apply</button></div>');
+  document.getElementById("saveLiveState")?.addEventListener("click",()=>{try{const state=JSON.parse(debug_set_game_state(field,document.getElementById("liveStateValue").value));if(state.error){setStatus(state.error);return}applyDebugState(state);closeModal();renderDebugger();setStatus((field==="score"?"Score":"Lives")+" updated")}catch{setStatus("Game state update failed")}});
+}
+function toggleLiveGamePause(){
+  debuggerState.livePaused=!debuggerState.livePaused;
+  if(!debuggerState.livePaused && debuggerState.active && !debuggerState.halted){ requestAnimationFrame(debugLiveLoop); }
+  renderDebugger();
+}
+function debugLiveLoop(){
+  if(!debuggerState.active || debuggerState.halted || debuggerState.livePaused) return;
+  debugGameFrame();
+  requestAnimationFrame(debugLiveLoop);
+}
+function startLiveDebuggerLoop(){debuggerState.livePaused=false;requestAnimationFrame(debugLiveLoop);}
 
 function debugReverse(){
   if(!debuggerState.active) return;
@@ -1306,6 +1353,7 @@ document.getElementById("debugStepOut")?.addEventListener("click", debugStepOut)
 document.getElementById("debugRunCursor")?.addEventListener("click", debugRunToCursor);
 document.getElementById("debugContinue")?.addEventListener("click", debugContinue);
 document.getElementById("debugStop")?.addEventListener("click", debugStop);
+document.getElementById("liveGameInspector")?.addEventListener("click",e=>{if(e.target.id==="livePauseBtn")toggleLiveGamePause();if(e.target.id==="liveFrameBtn")debugGameFrame();if(e.target.id==="liveScoreBtn")editLiveGameState("score");if(e.target.id==="liveLivesBtn")editLiveGameState("lives");});
 
 
 document.querySelectorAll("[data-key]").forEach(button => {
@@ -1330,6 +1378,16 @@ window.addEventListener("blur", () => {
   touchKeys.clear();
 });
 
+window.SaralBuildAPI={
+  getSource:()=>code.value,
+  check:()=>check_source(resolveProjectSource(code.value)),
+  compile:()=>compile_source(resolveProjectSource(code.value)),
+  run:()=>execute(code.value),
+  getFiles:()=>window.SaralProjectSystem?.list?.().reduce((o,p)=>(o[p]=window.SaralProjectSystem.read(p),o),{})||{},
+  writeFile:(p,v)=>window.SaralProjectSystem?.write?.(p,v),
+  version:()=>version()
+};
+window.dispatchEvent(new CustomEvent("saral:build-api-ready"));
 boot();
 initSceneSystemUI();
 initProjectSystemUI();
