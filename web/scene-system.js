@@ -1,0 +1,81 @@
+/* SARAL Scene + Game Studio, Items 61-90 */
+(function(){
+  const KEY="saral-scenes-v2";
+  const seed={
+    "Main":{id:"main",background:"",camera:{x:0,y:0,zoom:1},objects:[
+      {id:"player",name:"Player",kind:"player",x:120,y:220,w:56,h:56,rotation:0,scaleX:1,scaleY:1,sprite:"",collision:{shape:"box",x:0,y:0,w:56,h:56},physics:{mass:1,gravity:0,bounce:0.2,friction:0.1},animation:{frames:[],fps:8,playing:false},visible:true},
+      {id:"star",name:"Star",kind:"object",x:320,y:180,w:48,h:48,rotation:0,scaleX:1,scaleY:1,sprite:"",collision:{shape:"circle",x:0,y:0,w:48,h:48},physics:{mass:1,gravity:0,bounce:0,friction:0},animation:{frames:[],fps:8,playing:false},visible:true}
+    ],tilemap:{width:16,height:9,tileSize:50,tiles:[],collision:[]},particles:{enabled:false,count:40,life:1,speed:80},lighting:{enabled:false,ambient:1,lights:[]}}
+  };
+  function load(){try{return JSON.parse(localStorage.getItem(KEY)||"null")||structuredClone(seed)}catch{return structuredClone(seed)}}
+  let scenes=load(), active="Main", selected=null, drag=null;
+  const clone=x=>JSON.parse(JSON.stringify(x));
+  function save(){localStorage.setItem(KEY,JSON.stringify(scenes));window.dispatchEvent(new CustomEvent("saral:scene-change"))}
+  function scene(){return scenes[active]}
+  function id(){return "o_"+Date.now().toString(36)+"_"+Math.random().toString(36).slice(2,7)}
+  function ensure(){if(!scenes[active])active=Object.keys(scenes)[0]||"Main";if(!scenes[active])scenes.Main=clone(seed.Main)}
+  function esc(x){return String(x??"").replace(/[&<>"']/g,m=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[m]))}
+  function mount(host){
+    if(!host)return;
+    host.innerHTML='<div class="scene-head"><div><b>SCENE EDITOR</b><small id="sceneMeta">Live project scene</small></div><div class="scene-actions"><select id="sceneSelect"></select><button id="sceneAdd">＋ Scene</button><button id="sceneDup">Duplicate</button><button id="sceneDelete">Delete</button><button id="scenePlay">▶ Preview</button></div></div><div class="scene-toolbar"><button data-tool="select" class="active">↖ Select</button><button data-tool="move">✥ Move</button><button data-tool="tile">▦ Tilemap</button><button data-tool="collision">◇ Collision</button><button data-tool="animation">▶ Animation</button><button data-tool="particles">✦ Particles</button><button data-tool="lighting">☼ Lighting</button><button id="sceneCamera">Camera</button></div><div class="scene-layout"><aside class="scene-hierarchy"><h4>Hierarchy</h4><div id="sceneObjects"></div><button id="sceneAddObject" class="scene-add-object">＋ Add Object</button></aside><div class="scene-viewport-wrap"><div id="sceneViewport" class="scene-viewport"><canvas id="sceneCanvas" width="800" height="450"></canvas><div id="sceneGrid" class="scene-grid"></div><div id="sceneGizmo" hidden></div></div></div><aside class="scene-inspector"><h4>Inspector</h4><div id="sceneInspector"></div></aside></div>';
+    bind(host);render();
+  }
+  function bind(host){
+    host.querySelector("#sceneSelect").onchange=e=>{active=e.target.value;selected=null;render()};
+    host.querySelector("#sceneAdd").onclick=()=>{let n=prompt("Scene name","Level "+(Object.keys(scenes).length+1));if(!n||scenes[n])return;scenes[n]=clone(seed.Main);scenes[n].id=n.toLowerCase().replace(/\W+/g,"-");active=n;selected=null;save();render()};
+    host.querySelector("#sceneDup").onclick=()=>{const n=prompt("New scene name",active+" Copy");if(!n||scenes[n])return;scenes[n]=clone(scene());scenes[n].id=n.toLowerCase().replace(/\W+/g,"-");active=n;save();render()};
+    host.querySelector("#sceneDelete").onclick=()=>{if(Object.keys(scenes).length<2)return;delete scenes[active];active=Object.keys(scenes)[0];selected=null;save();render()};
+    host.querySelector("#scenePlay").onclick=()=>window.dispatchEvent(new CustomEvent("saral:scene-preview",{detail:{scene:clone(scene()),name:active}}));
+    host.querySelector("#sceneAddObject").onclick=()=>{const o={id:id(),name:"Object "+(scene().objects.length+1),kind:"object",x:150,y:120,w:50,h:50,rotation:0,scaleX:1,scaleY:1,sprite:"",collision:{shape:"box",x:0,y:0,w:50,h:50},physics:{mass:1,gravity:0,bounce:0,friction:0},animation:{frames:[],fps:8,playing:false},visible:true};scene().objects.push(o);selected=o.id;save();render()};
+    host.querySelectorAll("[data-tool]").forEach(b=>b.onclick=()=>{host.querySelectorAll("[data-tool]").forEach(x=>x.classList.remove("active"));b.classList.add("active");host.dataset.tool=b.dataset.tool;renderViewport()});
+    host.querySelector("#sceneCamera").onclick=()=>editCamera();
+    const canvas=host.querySelector("#sceneCanvas");
+    canvas.addEventListener("pointerdown",e=>{const p=point(e,canvas);const o=scene().objects.slice().reverse().find(x=>p.x>=x.x&&p.x<=x.x+x.w*x.scaleX&&p.y>=x.y&&p.y<=x.y+x.h*x.scaleY);if(o){selected=o.id;drag={x:p.x-o.x,y:p.y-o.y};canvas.setPointerCapture(e.pointerId);render()}});
+    canvas.addEventListener("pointermove",e=>{if(!drag||!selected)return;const p=point(e,canvas),o=scene().objects.find(x=>x.id===selected);if(o){o.x=Math.round(p.x-drag.x);o.y=Math.round(p.y-drag.y);renderViewport();renderInspector(false)}});
+    canvas.addEventListener("pointerup",()=>{if(drag){drag=null;save();render()}});
+  }
+  function point(e,c){const r=c.getBoundingClientRect();return{x:(e.clientX-r.left)*c.width/r.width,y:(e.clientY-r.top)*c.height/r.height}}
+  function render(){
+    ensure();
+    const sel=document.getElementById("sceneSelect");if(sel)sel.innerHTML=Object.keys(scenes).map(n=>'<option>'+esc(n)+'</option>').join("");if(sel)sel.value=active;
+    const list=document.getElementById("sceneObjects");if(list)list.innerHTML=scene().objects.map(o=>'<button class="scene-node '+(o.id===selected?"selected":"")+'" data-object="'+esc(o.id)+'"><span>◈</span>'+esc(o.name)+'<small>'+esc(o.kind)+'</small></button>').join("");
+    list?.querySelectorAll("[data-object]").forEach(b=>b.onclick=()=>{selected=b.dataset.object;render()});
+    renderInspector(true);renderViewport();
+    const meta=document.getElementById("sceneMeta");if(meta)meta.textContent=Object.keys(scenes).length+" scene(s) • "+scene().objects.length+" object(s)";
+  }
+  function field(label,key,value,type="text"){return '<label class="ins-field"><span>'+label+'</span><input data-prop="'+key+'" type="'+type+'" value="'+esc(value)+'"></label>'}
+  function renderInspector(bind=true){
+    const host=document.getElementById("sceneInspector");if(!host)return;
+    const o=scene().objects.find(x=>x.id===selected);
+    if(!o){host.innerHTML='<div class="ins-empty">Select an object to edit its properties.</div>'+cameraBlock();return}
+    const tool=document.getElementById("sceneViewport")?.parentElement?.parentElement?.parentElement?.dataset.tool||"select";
+    host.innerHTML='<div class="ins-object-title"><b>'+esc(o.name)+'</b><button id="deleteObject">Delete</button></div>'+
+      field("Name","name",o.name)+field("X","x",o.x,"number")+field("Y","y",o.y,"number")+field("Width","w",o.w,"number")+field("Height","h",o.h,"number")+field("Rotation","rotation",o.rotation,"number")+field("Scale X","scaleX",o.scaleX,"number")+field("Scale Y","scaleY",o.scaleY,"number")+
+      '<label class="ins-field"><span>Sprite</span><select data-prop="sprite"><option value="">None</option>'+assetOptions(o.sprite)+'</select></label>'+
+      '<h5>Collision Shape</h5><label class="ins-field"><span>Shape</span><select data-prop="collision.shape"><option>box</option><option>circle</option><option>polygon</option><option>none</option></select></label>'+
+      '<div class="ins-grid">'+field("Offset X","collision.x",o.collision.x,"number")+field("Offset Y","collision.y",o.collision.y,"number")+field("C Width","collision.w",o.collision.w,"number")+field("C Height","collision.h",o.collision.h,"number")+'</div>'+
+      '<h5>Physics</h5><div class="ins-grid">'+field("Mass","physics.mass",o.physics.mass,"number")+field("Gravity","physics.gravity",o.physics.gravity,"number")+field("Bounce","physics.bounce",o.physics.bounce,"number")+field("Friction","physics.friction",o.physics.friction,"number")+'</div>'+
+      '<h5>Animation</h5><label class="ins-field"><span>FPS</span><input data-prop="animation.fps" type="number" value="'+o.animation.fps+'"></label><label class="ins-check"><input data-prop="animation.playing" type="checkbox" '+(o.animation.playing?"checked":"")+'> Playing</label>'+
+      '<button id="addFrame" class="ins-wide">＋ Add animation frame from asset</button>'+
+      '<h5>Visibility</h5><label class="ins-check"><input data-prop="visible" type="checkbox" '+(o.visible!==false?"checked":"")+'> Visible</label>'+
+      '<div class="tool-note">Active editor tool: '+esc(tool)+'</div>';
+    const shape=host.querySelector('[data-prop="collision.shape"]');if(shape)shape.value=o.collision.shape;
+    bindInspector(host,o);
+  }
+  function cameraBlock(){return '<h5>Camera</h5>'+field("X","camera.x",scene().camera.x,"number")+field("Y","camera.y",scene().camera.y,"number")+field("Zoom","camera.zoom",scene().camera.zoom,"number")}
+  function assetOptions(current){try{return Object.entries(window.SaralProjectSystem?.files||{}).filter(([p])=>/\.(png|jpg|jpeg|webp|gif|svg)$/i.test(p)).map(([p])=>'<option value="'+esc(p)+'" '+(p===current?"selected":"")+'>'+esc(p)+'</option>').join("")}catch{return""}}
+  function setPath(obj,path,value){const a=path.split(".");let t=obj;for(let i=0;i<a.length-1;i++)t=t[a[i]]??(t[a[i]]={});const k=a.at(-1);t[k]=typeof value==="number"?value:value}
+  function bindInspector(host,o){
+    host.querySelectorAll("[data-prop]").forEach(el=>{el.onchange=()=>{const p=el.dataset.prop;let v=el.type==="checkbox"?el.checked:el.value;if(el.type==="number")v=Number(v);setPath(o,p,v);save();renderViewport();}});
+    host.querySelector("#deleteObject")?.addEventListener("click",()=>{scene().objects=scene().objects.filter(x=>x.id!==o.id);selected=null;save();render()});
+    host.querySelector("#addFrame")?.addEventListener("click",()=>{const files=Object.keys(window.SaralProjectSystem?.files||{}).filter(p=>/\.(png|jpg|jpeg|webp|gif)$/i.test(p));const p=prompt("Asset path for frame",files[0]||"assets/frame.png");if(p){o.animation.frames.push(p);save();renderInspector()}});
+  }
+  function editCamera(){const c=scene().camera;openModal?.("Scene Camera",field("X","x",c.x,"number")+field("Y","y",c.y,"number")+field("Zoom","zoom",c.zoom,"number")+'<div class="modal-actions"><button class="btn play" id="saveCamera">Save</button></div>');document.getElementById("saveCamera")?.addEventListener("click",()=>{c.x=Number(document.querySelector('[data-prop="x"]')?.value||0);c.y=Number(document.querySelector('[data-prop="y"]')?.value||0);c.zoom=Number(document.querySelector('[data-prop="zoom"]')?.value||1);save();closeModal?.();renderViewport()})}
+  function renderViewport(){
+    const c=document.getElementById("sceneCanvas");if(!c)return;const x=c.getContext("2d"),s=scene();x.clearRect(0,0,c.width,c.height);x.save();x.translate(c.width/2-s.camera.x*s.camera.zoom,c.height/2-s.camera.y*s.camera.zoom);x.scale(s.camera.zoom,s.camera.zoom);
+    x.strokeStyle="rgba(120,150,190,.14)";for(let i=-800;i<1200;i+=50){x.beginPath();x.moveTo(i,-600);x.lineTo(i,800);x.stroke()}for(let i=-600;i<800;i+=50){x.beginPath();x.moveTo(-800,i);x.lineTo(1200,i);x.stroke()}
+    s.objects.forEach(o=>{if(o.visible===false)return;x.save();x.translate(o.x+o.w/2,o.y+o.h/2);x.rotate((o.rotation||0)*Math.PI/180);x.scale(o.scaleX||1,o.scaleY||1);if(o.sprite&&window.SaralProjectSystem?.assetData(o.sprite)){const img=new Image();img.onload=()=>{x.drawImage(img,-o.w/2,-o.h/2,o.w,o.h)};img.src=window.SaralProjectSystem.assetData(o.sprite)}else{x.fillStyle=o.kind==="player"?"#5dd6c0":"#6d5dfc";x.fillRect(-o.w/2,-o.h/2,o.w,o.h)}if(o.id===selected){x.strokeStyle="#fff";x.lineWidth=2;x.strokeRect(-o.w/2-4,-o.h/2-4,o.w+8,o.h+8)}x.restore()});
+    x.restore();
+  }
+  window.SaralSceneSystem={mount,save,getScenes:()=>scenes,getActive:()=>active,getScene:()=>scene(),select:id=>{selected=id;render()},render};
+})();
