@@ -167,9 +167,15 @@ function configureDebugBreakpoint(line) {
       '<option value="conditional">Conditional breakpoint</option>'+
       '<option value="variable">Break when variable changes</option>'+
       '<option value="logpoint">Logpoint, do not pause</option>'+
+      '<option value="object">Game-object breakpoint</option>'+
+      '<option value="collision">Collision breakpoint</option>'+
+      '<option value="event">Event breakpoint</option>'+
     '</select></label>'+
     '<label>Condition<input id="bpCondition" placeholder="score > 10" value="'+escapeHtml(cfg.condition)+'"></label>'+
     '<label>Variable<input id="bpVariable" placeholder="score" value="'+escapeHtml(cfg.variable)+'"></label>'+
+    '<label>Object<input id="bpObject" placeholder="player" value="'+escapeHtml(cfg.objectName||"")+'"></label>'+
+    '<label>Collision pair<input id="bpCollision" placeholder="player,star" value="'+escapeHtml(cfg.collision||"")+'"></label>'+
+    '<label>Event kind<input id="bpEvent" placeholder="Touches, Start, Custom" value="'+escapeHtml(cfg.eventKind||"")+'"></label>'+
     '<label>Log message<input id="bpLog" placeholder="score = {score}" value="'+escapeHtml(cfg.logMessage)+'"></label>'+
     '<div class="modal-actions"><button class="btn play" id="saveBp">Save Breakpoint</button></div>');
   document.getElementById("bpType").value=cfg.type;
@@ -178,6 +184,9 @@ function configureDebugBreakpoint(line) {
       type:document.getElementById("bpType").value,
       condition:document.getElementById("bpCondition").value.trim(),
       variable:document.getElementById("bpVariable").value.trim(),
+      objectName:document.getElementById("bpObject").value.trim(),
+      collision:document.getElementById("bpCollision").value.trim(),
+      eventKind:document.getElementById("bpEvent").value.trim(),
       logMessage:document.getElementById("bpLog").value.trim()
     };
     debuggerState.variableBaselines[String(line)]=debugSnapshotVariables();
@@ -540,7 +549,7 @@ function debugStep() {
 }
 
 function debugBreakpointConfig(line) {
-  return debuggerState.breakpointConfigs[String(line)] || { type:"normal", condition:"", variable:"", logMessage:"" };
+  return debuggerState.breakpointConfigs[String(line)] || { type:"normal", condition:"", variable:"", objectName:"", collision:"", eventKind:"", logMessage:"" };
 }
 
 function debugSnapshotVariables() {
@@ -558,11 +567,20 @@ function debugBreakpointMatches(line) {
   }
   if (cfg.type === "variable") {
     if (!cfg.variable.trim()) return true;
-    const now = debugSnapshotVariables();
-    const before = debuggerState.variableBaselines[String(line)] || {};
-    const changed = now[cfg.variable] !== before[cfg.variable];
-    debuggerState.variableBaselines[String(line)] = now;
-    return changed;
+    const now = debugSnapshotVariables(); const before = debuggerState.variableBaselines[String(line)] || {};
+    const changed = now[cfg.variable] !== before[cfg.variable]; debuggerState.variableBaselines[String(line)] = now; return changed;
+  }
+  if (cfg.type === "object") {
+    const name=cfg.objectName.trim(); if(!name) return Object.keys(debuggerState.objects||{}).length>0;
+    return !!debuggerState.objects?.[name];
+  }
+  if (cfg.type === "collision") {
+    const pair=cfg.collision.split(",").map(x=>x.trim()).filter(Boolean); if(pair.length<2) return debuggerState.collisions.length>0;
+    return debuggerState.collisions.some(x=>(x.left===pair[0]&&x.right===pair[1])||(x.left===pair[1]&&x.right===pair[0]));
+  }
+  if (cfg.type === "event") {
+    const kind=cfg.eventKind.trim().toLowerCase(); if(!kind) return !!debuggerState.event;
+    return !!debuggerState.event && String(debuggerState.event.kind||"").toLowerCase().includes(kind);
   }
   return true;
 }
