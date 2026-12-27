@@ -2186,3 +2186,4 @@ applyLevel(Number(localStorage.getItem("saral-class")||7));
 applyProjectStateToTitle();
 buildSemanticIndex();
 renderSignatureHint();
+boot();
