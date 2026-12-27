@@ -41,6 +41,9 @@
   function installPackage(name,source,version="1.0.0"){packages[name]={version,source};files["packages/"+name+"/main.srl"]=source;save();return true}
   async function importAsset(file){return new Promise((resolve,reject)=>{const r=new FileReader();r.onload=()=>{assets["assets/"+file.name]={name:file.name,type:file.type,data:r.result,size:file.size,updatedAt:Date.now()};save();resolve(assets["assets/"+file.name])};r.onerror=reject;r.readAsDataURL(file)})}
   function assetData(path){return assets[normalize(path)]?.data||null}
+  function assetInfo(path){return assets[normalize(path)]||null}
+  function assetPaths(kind){return Object.keys(assets).filter(p=>{const t=(assets[p].type||"").toLowerCase();return !kind||kind==="image"?/^image\//.test(t):kind==="audio"?/^audio\//.test(t):kind==="font"?/font|ttf|otf|woff/.test(t):true})}
+  function assetUrl(path){return assetData(path)||path}
   function rewriteAssets(source){return source.replace(/(["'])(assets\/[^"']+)\1/g,(all,q,p)=>{const d=assetData(p);return d?q+d+q:all})}
   function mount(host){
     if(!host)return;
@@ -56,11 +59,14 @@
   function openFile(path){const content=read(path);if(content===null)return;const code=document.getElementById("code");if(code){code.value=content;localStorage.setItem("saral-web-code",content);window.dispatchEvent(new CustomEvent("saral:file-open",{detail:{path}}));code.dispatchEvent(new Event("input",{bubbles:true}));setStatus?.("Opened "+path)}}
   function showPackages(){const rows=Object.entries(stdlib).map(([n,v])=>'<div class="pkg-row"><b>'+n+'</b><span>standard '+v.version+'</span><small>'+v.api.slice(0,4).join(" · ")+'</small><button data-pkg="'+n+'">USE</button></div>').join("");openModal?.("SARAL Packages",'<div class="package-list">'+rows+'</div><div class="modal-actions"><button class="btn light" id="pkgDone">Done</button></div>');document.querySelectorAll("[data-pkg]").forEach(b=>b.onclick=()=>{const n=b.dataset.pkg;code.value="USE "+n+"\n"+code.value;code.dispatchEvent(new Event("input",{bubbles:true}));setStatus?.("Added USE "+n)});document.getElementById("pkgDone")?.addEventListener("click",()=>closeModal?.())}
   function showAssets(){
-    const rows=Object.entries(assets).map(([path,a])=>'<div class="pkg-row"><b>'+escapeHtml(a.name)+'</b><span>'+escapeHtml(a.type||"asset")+'</span><small>'+Math.round((a.size||0)/1024)+' KB</small><button data-remove-asset="'+escapeHtml(path)+'">Remove</button></div>').join("")||'<div class="debug-empty">No assets imported yet.</div>';
+    const rows=Object.entries(assets).map(([path,a])=>{
+      const visual=/^image\//.test(a.type||"")?'<img class="asset-thumb" src="'+a.data+'" alt="">':/^audio\//.test(a.type||"")?'<audio class="asset-audio" controls src="'+a.data+'"></audio>':'';
+      return '<div class="pkg-row asset-row">'+visual+'<b>'+escapeHtml(a.name)+'</b><span>'+escapeHtml(a.type||"asset")+'</span><small>'+Math.round((a.size||0)/1024)+' KB • '+new Date(a.updatedAt||Date.now()).toLocaleDateString()+'</small><button data-remove-asset="'+escapeHtml(path)+'">Remove</button></div>'
+    }).join("")||'<div class="debug-empty">No assets imported yet.</div>';
     openModal?.("SARAL Assets",'<div class="package-list">'+rows+'</div><div class="modal-actions"><button class="btn play" id="assetUploadNow">＋ Import Asset</button><button class="btn light" id="assetDone">Done</button></div>');
     document.getElementById("assetUploadNow")?.addEventListener("click",()=>document.getElementById("psAssetInput")?.click());
     document.querySelectorAll("[data-remove-asset]").forEach(b=>b.onclick=()=>{delete assets[b.dataset.removeAsset];save();showAssets()});
     document.getElementById("assetDone")?.addEventListener("click",()=>closeModal?.());
   }
-  window.SaralProjectSystem={files,list,create,write,remove,rename,read,resolve,stdlib,installPackage,importAsset,assetData,rewriteAssets,mount,openFile,showPackages,showAssets,save};
+  window.SaralProjectSystem={files,list,create,write,remove,rename,read,resolve,stdlib,installPackage,importAsset,assetData,assetInfo,assetPaths,assetUrl,rewriteAssets,mount,openFile,showPackages,showAssets,save};
 })();
