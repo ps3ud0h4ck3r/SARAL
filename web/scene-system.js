@@ -10,7 +10,7 @@
   function load(){try{return JSON.parse(localStorage.getItem(KEY)||"null")||structuredClone(seed)}catch{return structuredClone(seed)}}
   let scenes=load(), active="Main", selected=null, drag=null;
   const clone=x=>JSON.parse(JSON.stringify(x));
-  function save(){localStorage.setItem(KEY,JSON.stringify(scenes));window.dispatchEvent(new CustomEvent("saral:scene-change"))}
+  function save(){localStorage.setItem(KEY,JSON.stringify(scenes));try{for(const [name,s] of Object.entries(scenes)){window.SaralProjectSystem?.write("scenes/"+s.id+".scene.json",JSON.stringify({name,...s},null,2))}}catch{}window.dispatchEvent(new CustomEvent("saral:scene-change"))}
   function scene(){return scenes[active]}
   function id(){return "o_"+Date.now().toString(36)+"_"+Math.random().toString(36).slice(2,7)}
   function ensure(){if(!scenes[active])active=Object.keys(scenes)[0]||"Main";if(!scenes[active])scenes.Main=clone(seed.Main)}
