@@ -1325,6 +1325,7 @@ window.addEventListener("blur", () => {
 });
 
 boot();
+initSceneSystemUI();
 initProjectSystemUI();
 
 
@@ -1885,6 +1886,18 @@ function openWorkspacePanel(title) {
 }
 
 
+function initSceneSystemUI() {
+  const host=document.getElementById("sceneEditorHost");
+  if(host && window.SaralSceneSystem) window.SaralSceneSystem.mount(host);
+  window.addEventListener("saral:scene-preview",e=>{
+    const s=e.detail?.scene;
+    if(!s)return;
+    const commands=[["@GAME",e.detail.name]];
+    (s.background?[["@BACKGROUND",s.background]]:[]).forEach(x=>commands.push(...x));
+    s.objects.forEach(o=>{commands.push([o.kind==="player"?"@PLAYER":"@OBJECT",o.id]);commands.push(["@POSITION",o.id,String(o.x),String(o.y)]);if(o.sprite)commands.push(["@SPRITE",o.id,o.sprite]);});
+    drawCommands(commands);setStatus("Previewing scene "+e.detail.name);
+  });
+}
 function initProjectSystemUI() {
   const host=document.getElementById("projectFilesHost");
   if(host && window.SaralProjectSystem) window.SaralProjectSystem.mount(host);
