@@ -8,6 +8,7 @@
 <link rel="stylesheet" href="project-system.css">
 <link rel="stylesheet" href="scene-system.css">
 <link rel="stylesheet" href="build-system.css">
+<link rel="stylesheet" href="learning-system.css">
 </head>
 <body>
 <div class="app" id="app">
@@ -77,6 +78,7 @@
 
         <section class="card scene-card" id="sceneEditorCard"><div id="sceneEditorHost"></div></section>
         <section class="card build-card" id="buildSystemCard"><div id="buildSystemHost" data-build-host></div></section>
+        <section class="card learning-card" id="learningSystemCard"><div id="learningSystemHost"></div></section>
 
         <section class="card editor-card">
           <div class="editor-head"><span>main.srl</span><span id="status">Ready</span><div class="editor-intelligence"><button id="filesBtn" title="Project Files">Files</button><button id="assetsBtn" title="Assets">Assets</button><button id="formatBtn" title="F7">Format</button><button id="renameSymbolBtn" title="Ctrl+F2">Rename</button><button id="bracketBtn" title="F9">Bracket</button><button id="goDefinitionBtn" title="F12">Definition</button><button id="findReferencesBtn" title="Shift+F12">References</button><button id="debugBtn">🐞 Debug</button><button id="checkBtn">Check</button><button id="compileBtn">Build</button><button id="runBtn">Run</button></div></div>
@@ -124,6 +126,7 @@
 <script src="project-system.js"></script>
 <script src="scene-system.js"></script>
 <script src="build-system.js"></script>
+<script src="learning-system.js"></script>
 <script type="module" src="app.js"></script>
 </body>
 </html>
