@@ -617,7 +617,7 @@ function debugContinue() {
       applyDebugState(debug_step());
       continue;
     }
-    if (cfg.type === "conditional" || cfg.type === "variable") {
+    if (["conditional","variable","object","collision","event"].includes(cfg.type)) {
       if (!debugBreakpointMatches(line)) {
         applyDebugState(debug_step());
         continue;
