@@ -49,7 +49,7 @@
     if(!host)return;
     host.innerHTML='<div class="project-system-head"><div><b>PROJECT FILESYSTEM</b><small>main.srl entry</small></div><div class="project-system-actions"><button id="psNewFile">＋ File</button><button id="psNewFolder">＋ Folder</button><button id="psAsset">＋ Asset</button><button id="psPackage">Packages</button></div></div><div id="psTree" class="project-tree"></div><input id="psAssetInput" type="file" accept="image/*,audio/*,.json,.txt,.ttf,.otf,.woff,.woff2" multiple hidden>';
     const tree=host.querySelector("#psTree"),input=host.querySelector("#psAssetInput");
-    function render(){tree.innerHTML=list().map(p=>'<button class="ps-file" data-path="'+escapeHtml(p)+'">'+(p==="main.srl"?"◆ ":"◇ ")+escapeHtml(p)+'</button>').join("");tree.querySelectorAll(".ps-file").forEach(b=>b.onclick=()=>openFile(b.dataset.path))}
+    function render(){tree.innerHTML=list().map(p=>'<button draggable="true" class="ps-file" data-path="'+escapeHtml(p)+'">'+(p==="main.srl"?"◆ ":"◇ ")+escapeHtml(p)+'</button>').join("");tree.querySelectorAll(".ps-file").forEach(b=>b.onclick=()=>openFile(b.dataset.path))}
     host.querySelector("#psNewFile").onclick=()=>{const p=prompt("New SARAL file path","lib/helpers.srl");if(p&&create(p,"# SARAL module\n")){render();openFile(p)}};
     host.querySelector("#psNewFolder").onclick=()=>{const p=prompt("Folder name","lib");if(p){create(normalize(p)+"/.keep","");render();setStatus?.("Folder created: "+p)}};
     host.querySelector("#psAsset").onclick=()=>input.click();
