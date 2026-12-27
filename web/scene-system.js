@@ -27,7 +27,10 @@
     host.querySelector("#sceneDelete").onclick=()=>{if(Object.keys(scenes).length<2)return;delete scenes[active];active=Object.keys(scenes)[0];selected=null;save();render()};
     host.querySelector("#scenePlay").onclick=()=>window.dispatchEvent(new CustomEvent("saral:scene-preview",{detail:{scene:clone(scene()),name:active}}));
     host.querySelector("#sceneAddObject").onclick=()=>{const o={id:id(),name:"Object "+(scene().objects.length+1),kind:"object",x:150,y:120,w:50,h:50,rotation:0,scaleX:1,scaleY:1,sprite:"",collision:{shape:"box",x:0,y:0,w:50,h:50},physics:{mass:1,gravity:0,bounce:0,friction:0},animation:{frames:[],fps:8,playing:false},visible:true};scene().objects.push(o);selected=o.id;save();render()};
-    host.querySelectorAll("[data-tool]").forEach(b=>b.onclick=()=>{host.querySelectorAll("[data-tool]").forEach(x=>x.classList.remove("active"));b.classList.add("active");host.dataset.tool=b.dataset.tool;renderViewport()});
+    host.querySelectorAll("[data-tool]").forEach(b=>b.onclick=()=>{
+      host.querySelectorAll("[data-tool]").forEach(x=>x.classList.remove("active"));b.classList.add("active");host.dataset.tool=b.dataset.tool;
+      if(b.dataset.tool==="tile") editTilemap(); else if(b.dataset.tool==="animation") editAnimation(); else if(b.dataset.tool==="particles") editParticles(); else if(b.dataset.tool==="lighting") editLighting(); else if(b.dataset.tool==="collision") editCollision(); else renderViewport();
+    });
     host.querySelector("#sceneCamera").onclick=()=>editCamera();
     const canvas=host.querySelector("#sceneCanvas");
     canvas.addEventListener("pointerdown",e=>{const p=point(e,canvas);const o=scene().objects.slice().reverse().find(x=>p.x>=x.x&&p.x<=x.x+x.w*x.scaleX&&p.y>=x.y&&p.y<=x.y+x.h*x.scaleY);if(o){selected=o.id;drag={x:p.x-o.x,y:p.y-o.y};canvas.setPointerCapture(e.pointerId);render()}});
@@ -69,6 +72,32 @@
     host.querySelectorAll("[data-prop]").forEach(el=>{el.onchange=()=>{const p=el.dataset.prop;let v=el.type==="checkbox"?el.checked:el.value;if(el.type==="number")v=Number(v);setPath(o,p,v);save();renderViewport();}});
     host.querySelector("#deleteObject")?.addEventListener("click",()=>{scene().objects=scene().objects.filter(x=>x.id!==o.id);selected=null;save();render()});
     host.querySelector("#addFrame")?.addEventListener("click",()=>{const files=Object.keys(window.SaralProjectSystem?.files||{}).filter(p=>/\.(png|jpg|jpeg|webp|gif)$/i.test(p));const p=prompt("Asset path for frame",files[0]||"assets/frame.png");if(p){o.animation.frames.push(p);save();renderInspector()}});
+  }
+  function editTilemap(){
+    const t=scene().tilemap;
+    openModal?.("Tilemap Editor",'<div class="tool-editor"><label>Width<input id="tmW" type="number" value="'+t.width+'"></label><label>Height<input id="tmH" type="number" value="'+t.height+'"></label><label>Tile Size<input id="tmS" type="number" value="'+t.tileSize+'"></label><label>Collision Tiles<input id="tmC" placeholder="0,1,2,3" value="'+t.collision.join(",")+'"></label><small>Tile coordinates and collision data are stored in the scene. The visual grid is ready for tile painting.</small></div><div class="modal-actions"><button class="btn play" id="saveTile">Save Tilemap</button></div>');
+    document.getElementById("saveTile")?.addEventListener("click",()=>{t.width=Number(tmW.value);t.height=Number(tmH.value);t.tileSize=Number(tmS.value);t.collision=String(tmC.value).split(",").map(Number).filter(Number.isFinite);save();closeModal?.();renderViewport()});
+  }
+  function editAnimation(){
+    const o=scene().objects.find(x=>x.id===selected);if(!o){setStatus?.("Select an object first");return}
+    openModal?.("Animation Editor",'<label>FPS<input id="animFps" type="number" value="'+o.animation.fps+'"></label><label>Frames, one asset path per line<textarea id="animFrames" rows="7">'+esc(o.animation.frames.join("\\n"))+'</textarea></label><label><input id="animPlaying" type="checkbox" '+(o.animation.playing?"checked":"")+'> Play animation</label><div class="modal-actions"><button class="btn play" id="saveAnim">Save Animation</button></div>');
+    document.getElementById("saveAnim")?.addEventListener("click",()=>{o.animation.fps=Number(animFps.value);o.animation.frames=animFrames.value.split(/\\r?\\n/).map(x=>x.trim()).filter(Boolean);o.animation.playing=animPlaying.checked;save();closeModal?.();renderInspector()});
+  }
+  function editParticles(){
+    const p=scene().particles;
+    openModal?.("Particle Effects",'<label><input id="partEnabled" type="checkbox" '+(p.enabled?"checked":"")+'> Enabled</label><label>Count<input id="partCount" type="number" value="'+p.count+'"></label><label>Lifetime<input id="partLife" type="number" step=".1" value="'+p.life+'"></label><label>Speed<input id="partSpeed" type="number" value="'+p.speed+'"></label><div class="modal-actions"><button class="btn play" id="savePart">Save Particles</button></div>');
+    document.getElementById("savePart")?.addEventListener("click",()=>{p.enabled=partEnabled.checked;p.count=Number(partCount.value);p.life=Number(partLife.value);p.speed=Number(partSpeed.value);save();closeModal?.();renderViewport()});
+  }
+  function editLighting(){
+    const l=scene().lighting;
+    openModal?.("Lighting & VFX",'<label><input id="lightEnabled" type="checkbox" '+(l.enabled?"checked":"")+'> Enable lighting</label><label>Ambient light<input id="ambient" type="number" min="0" max="1" step=".05" value="'+l.ambient+'"></label><label>Lights JSON<textarea id="lightsJson" rows="6">'+esc(JSON.stringify(l.lights,null,2))+'</textarea></label><div class="modal-actions"><button class="btn play" id="saveLight">Save Lighting</button></div>');
+    document.getElementById("saveLight")?.addEventListener("click",()=>{try{l.enabled=lightEnabled.checked;l.ambient=Number(ambient.value);l.lights=JSON.parse(lightsJson.value||"[]");save();closeModal?.();renderViewport()}catch{setStatus?.("Invalid light JSON")}});
+  }
+  function editCollision(){
+    const o=scene().objects.find(x=>x.id===selected);if(!o){setStatus?.("Select an object first");return}
+    openModal?.("Collision Shape Editor",'<label>Shape<select id="colShape"><option>box</option><option>circle</option><option>polygon</option><option>none</option></select></label><div class="ins-grid"><label>Offset X<input id="cx" type="number" value="'+o.collision.x+'"></label><label>Offset Y<input id="cy" type="number" value="'+o.collision.y+'"></label><label>Width<input id="cw" type="number" value="'+o.collision.w+'"></label><label>Height<input id="ch" type="number" value="'+o.collision.h+'"></label></div><small>Collision data is stored with the object and used by the game debugger.</small><div class="modal-actions"><button class="btn play" id="saveCollision">Save Collision</button></div>');
+    document.getElementById("colShape").value=o.collision.shape;
+    document.getElementById("saveCollision")?.addEventListener("click",()=>{o.collision.shape=colShape.value;o.collision.x=Number(cx.value);o.collision.y=Number(cy.value);o.collision.w=Number(cw.value);o.collision.h=Number(ch.value);save();closeModal?.();renderInspector()});
   }
   function editCamera(){const c=scene().camera;openModal?.("Scene Camera",field("X","x",c.x,"number")+field("Y","y",c.y,"number")+field("Zoom","zoom",c.zoom,"number")+'<div class="modal-actions"><button class="btn play" id="saveCamera">Save</button></div>');document.getElementById("saveCamera")?.addEventListener("click",()=>{c.x=Number(document.querySelector('[data-prop="x"]')?.value||0);c.y=Number(document.querySelector('[data-prop="y"]')?.value||0);c.zoom=Number(document.querySelector('[data-prop="zoom"]')?.value||1);save();closeModal?.();renderViewport()})}
   function renderViewport(){
