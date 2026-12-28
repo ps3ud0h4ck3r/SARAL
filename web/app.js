@@ -2188,7 +2188,7 @@ function wireStudioControls() {
     };
   });
   document.getElementById("projectMenuBtn")?.addEventListener("click", () => openWorkspacePanel("Projects"));
-  document.getElementById("searchBtn")?.addEventListener("click", () => openWorkspacePanel("Search"));
+  const searchButton = document.getElementById("searchBtn"); if (searchButton) { searchButton.type = "button"; searchButton.setAttribute("aria-label", "Search"); searchButton.title = "Search"; searchButton.onclick = event => { event.preventDefault(); event.stopPropagation(); openWorkspacePanel("Search"); }; }
   document.getElementById("shareBtn")?.addEventListener("click", () => openModal("Share Project", '<p>Copy the current SARAL source.</p><textarea class="share-box" readonly>' + code.value.replace(/</g, "&lt;") + '</textarea><button class="btn play" id="copyShareBtn">Copy Source</button>'));
   document.getElementById("modalBody")?.addEventListener("click", async e => { if (e.target.id === "copyShareBtn") { await navigator.clipboard?.writeText(code.value); setStatus("Source copied"); } });
   document.getElementById("profileBtn")?.addEventListener("click", () => openModal("Profile", '<p><b>Aarav</b><br>Current level: Class ' + (localStorage.getItem("saral-class") || 7) + '</p>'));
